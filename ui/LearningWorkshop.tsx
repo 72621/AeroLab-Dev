@@ -7,6 +7,7 @@ import type { Design, SceneProps } from '../shared/types'
 import { explain, initialValue, lessons, metrics, sample, saveProgress, variables } from './lessons'
 import gull from './gull.svg'
 import type { Lesson } from './lessons'
+import { compareReading } from './comparison'
 import './learning.css'
 
 type Props=SceneProps & {
@@ -65,7 +66,7 @@ function Curve({lesson,value,design,windSpeed,mission,setValue}:Props & {
       <path d={'M'+cx+' '+cy+'V105'} stroke={tint} strokeDasharray="3 3" strokeWidth="1.5"/>
       <circle cx={cx} cy={cy} r="6" fill="#fff" strokeWidth="3.5" stroke={tint}/>
     </svg>
-    {!angle&&<small>{variables[lesson.variable].label}（{unit}）</small>}
+    <small className="comparison-note">{compareReading(lesson,design,windSpeed,mission,value)}</small>
   </div>
 
   function select(clientX:number,chart:SVGSVGElement){

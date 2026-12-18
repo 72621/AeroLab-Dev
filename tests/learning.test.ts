@@ -3,6 +3,21 @@ import assert from 'node:assert/strict'
 import { criticalAngle, missions, totalMass, tunnel } from '../physics/flight'
 import { exhibits } from '../scene/academyKit'
 import { explain, initialValue, lessons, sample, variables } from '../ui/lessons'
+import { compareReading } from '../ui/comparison'
+import { describeChange } from '../ui/describeChange'
+
+test('学习工坊 · 各课按同一物理量对照，处理零基准和无效读数',()=>{
+  const m=missions[0]
+  const compare=(i:number,v:number)=>compareReading(lessons[i],m.initial,30,m,v)
+  assert.match(compare(0,14),/对照基准 · 14° · 升力 11108 N/)
+  assert.match(compare(1,21),/比 14° · 升力 -.* N（-61.1%）/)
+  assert.match(compare(2,30),/比 15 m\/s · 升力 .*（\+300\.0%）/)
+  assert.match(compare(3,6),/升阻比 12\.88/)
+  assert.match(compare(4,24),/质量翼载荷 -.* kg\/m²/)
+  assert.equal(describeChange(0,35,'N'),'+35.0 N')
+  assert.equal(describeChange(10,10,'N'),'基本不变')
+  assert.equal(describeChange(0,NaN,'N'),'暂无数据')
+})
 
 test('学习工坊 · 五块展板分别对应一课，实验值和风洞读数一致',()=>{
   assert.deepEqual(lessons.map(l=>l.id).sort(),exhibits.map(e=>e.id).sort())
