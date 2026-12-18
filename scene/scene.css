@@ -1,0 +1,43 @@
+.world .span-label, .world .flow-label, .world .plane-height {
+  position:absolute;
+  z-index:1;
+  background:#11334aee;
+  border-radius:6px;
+  color:#fffdfa;
+  box-shadow:0 2px #071c3444;
+  font-size:13px;
+  line-height:20px;
+  font-weight:700;
+  font-variant-numeric:tabular-nums;
+}
+.world .span-label, .world .flow-label {
+  top:16px;
+  right:16px;
+  padding:7px 11px;
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+.span-label span, .flow-label b {color:#ffd45b; font-size:19px}
+.world .span-label small {font-size:11px; color:#c7e8ed; padding-left:7px; border-left:1px solid #688597}
+.world .flow-label {color:#80f6ff; background:#092233dd; pointer-events:none}
+.world .flow-label b {color:inherit}
+.world .flow-label.separated {color:#ffc375}
+.world .plane-height {
+  top:0;
+  left:0;
+  display:flex;
+  align-items:center;
+  padding:2px 8px;
+  gap:6px;
+  pointer-events:none;
+  white-space:nowrap;
+  font-size:12px;
+}
+.world .plane-height::before {content:''; width:7px; height:7px; background:#ff7b32}
+.world .plane-height.comparison::before {background:#40aaff}
+@media(max-width:600px){
+  .world .span-label, .world .flow-label {top:9px;right:8px;padding:4px 7px; font-size:11px; gap:5px}
+  .world .span-label small {display:none}
+  .world .plane-height {font-size:10px; padding:0 5px; gap:4px; line-height:17px}
+}
