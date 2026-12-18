@@ -3,25 +3,65 @@ import { createManualFlight } from '../physics/manual'
 import type { ManualFlight as Engine, ManualState } from '../physics/manual'
 import { criticalAngle, totalMass } from '../physics/flight'
 import { World } from '../scene/World'
+import { deckY } from '../scene/blocks'
+import type { Pose } from '../scene/tracking'
 import type { Design, Flight, Mission } from '../shared/types'
 
-// 界面刷新率：物理每帧都跑，React 刷 60fps 保证操控跟手。
-const PAINT_MS = 16
+// 仪表刷新率：物理每帧都跑（RAF 60fps），3D 场景通过 live 引用直驱每显示帧更新，
+// React 只按 GAUGE_MS 刷新仪表，避免每帧重建 3D 场景对象导致卡顿。
+const GAUGE_MS = 33
+
+function livePose(engine: Engine): Pose {
+  const f = engine.flight()
+  const s = f.samples.length ? f.samples[f.samples.length - 1] : f.end
+  return {
+    live: true,
+    flight: f,
+    sample: { ...s },
+    z: 0,
+    y: s.height + deckY,
+    pitch: 0,
+    rotor: 0,
+  }
+}
+
+// pose 对象只创建一次（planes memo 缓存了它的引用；替换对象会让 3D 停在旧引用上）。
+// 重置/换机型时原地同步字段，之后 RAF 循环继续逐帧改写同一对象。
+function syncPose(pose: Pose, engine: Engine): void {
+  const f = engine.flight()
+  const s = f.samples.length ? f.samples[f.samples.length - 1] : f.end
+  pose.flight = f
+  const sp = pose.sample
+  sp.t = s.t
+  sp.x = s.x
+  sp.height = s.height
+  sp.speed = s.speed
+  sp.lift = s.lift
+  sp.energy = s.energy
+  pose.y = s.height + deckY
+  pose.pitch = 0
+  pose.rotor = s.t * (10 + f.design.power * .062)
+}
 
 export default function ManualFlight({ mission, design, wind = 0 }: { mission: Mission; design: Design; wind?: number }) {
   const engineRef = useRef<Engine | null>(null)
   if (!engineRef.current) engineRef.current = createManualFlight(design, mission)
   const [state, setState] = useState<ManualState>(() => engineRef.current!.state)
   const pitchRef = useRef<0 | 1 | -1>(0)
+  const liveRef = useRef<Pose | null>(null)
+  if (!liveRef.current) liveRef.current = livePose(engineRef.current!)
 
   useEffect(() => {
     engineRef.current = createManualFlight(design, mission)
+    syncPose(liveRef.current!, engineRef.current)
     pitchRef.current = 0
     setState(engineRef.current!.state)
   }, [design, mission])
 
   const reset = useCallback(() => {
-    setState(engineRef.current!.reset())
+    const eng = engineRef.current!
+    setState(eng.reset())
+    syncPose(liveRef.current!, eng)
   }, [])
 
   const setPitch = useCallback((v: 0 | 1 | -1) => { pitchRef.current = v }, [])
@@ -47,9 +87,26 @@ export default function ManualFlight({ mission, design, wind = 0 }: { mission: M
     function frame(now: number) {
       const dt = Math.min(.05, (now - last) / 1000)
       last = now
-      const s = engineRef.current!.step(dt, { pitch: pitchRef.current })
-      // 结束或到节奏点才刷新界面；结束时多刷一次展示结果。
-      if (s.finished || now - lastPaint >= PAINT_MS) {
+      const eng = engineRef.current!
+      const s = eng.step(dt, { pitch: pitchRef.current })
+      const pose = liveRef.current
+      if (pose) {
+        const f = eng.flight()
+        pose.flight = f
+        const latest = f.samples.length ? f.samples[f.samples.length - 1] : f.end
+        const sp = pose.sample
+        sp.t = latest.t
+        sp.x = latest.x
+        sp.height = latest.height
+        sp.speed = latest.speed
+        sp.lift = latest.lift
+        sp.energy = latest.energy
+        pose.y = s.height + deckY
+        // 与 scene/tracking.ts 同款公式：α 随杆量实时变俯仰。
+        pose.pitch = Math.min(0.24, s.alpha * Math.PI / 180 * .85 + s.height * .08)
+        pose.rotor = s.t * (10 + f.design.power * .062)
+      }
+      if (s.finished || now - lastPaint >= GAUGE_MS) {
         lastPaint = now
         setState({ ...s })
       }
@@ -59,12 +116,8 @@ export default function ManualFlight({ mission, design, wind = 0 }: { mission: M
     return () => cancelAnimationFrame(raf)
   }, [])
 
-  // 复用原来的 3D 场景：把实时飞行的遥测采样喂给 World。
-  // 迎角是动态的，所以每帧把当前 α 写进 flight.design，让原飞机的俯仰跟着你的杆量变化。
-  const primary = useMemo<Flight>(() => {
-    const f = engineRef.current!.flight()
-    return { ...f, design: { ...f.design, alpha: state.alpha } }
-  }, [state])
+  // World 的 primary/time 保持稳定引用：live 模式下 3D 只读 liveRef，React 不再每帧换对象。
+  const primary = useMemo<Flight>(() => engineRef.current!.flight(), [design, mission])
 
   const weight = totalMass(design, mission) * 9.81
   const status = state.finished ? state.result
@@ -77,7 +130,7 @@ export default function ManualFlight({ mission, design, wind = 0 }: { mission: M
     <div className="manual">
       <div className="manual-scene">
         <World mode="flight" mission={mission} design={design} windSpeed={wind}
-          primary={primary} time={state.t} resetView={0} onNavigate={() => {}} />
+          primary={primary} time={0} live={liveRef} resetView={0} onNavigate={() => {}} />
         <span className="manual-hint">临界迎角 {criticalAngle}°</span>
         <span className={'manual-state' + (state.finished ? (state.passed ? '' : ' warn') : state.stalled ? ' warn' : '')}>{status}</span>
       </div>

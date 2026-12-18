@@ -234,11 +234,11 @@ function App(){
           {manual?<ManualFlight mission={mission} design={design} wind={wind} key={task}/>:
             <World {...{mode,mission,design,windSpeed:wind,primary,comparison,time,resetView:home,onNavigate:navigate}}/>}
           <div className="hud"><i/>{manual?'手动试飞':mode==='base'?'晴空岛':modeName}<em/>{
-            manual?'W/↑ 拉 · S/↓ 推':inFlight?(currentB?'地速 橙机 '+current.speed.toFixed(1)+' · 蓝机 '+currentB.speed.toFixed(1)+' m/s':'地速 '+current.speed.toFixed(1)+' m/s'):mode==='tunnel'?'风速 '+wind+' m/s':
+            manual?'W/↑ 拉杆 · S/↓ 推杆 · R 重置':inFlight?(currentB?'地速 橙机 '+current.speed.toFixed(1)+' · 蓝机 '+currentB.speed.toFixed(1)+' m/s':'地速 '+current.speed.toFixed(1)+' m/s'):mode==='tunnel'?'风速 '+wind+' m/s':
             mode==='workshop'?'机翼 '+design.area+' m²':mission.headwind?'逆风 '+mission.headwind+' m/s':'无风'
           }</div>
           {inFlight&&!manual&&<div className="hud legend"><span><i className="dot"/>橙机·原始</span>{comparison&&<span><i className="dot blue"/>蓝机·对照</span>}</div>}
-          <span className="gesture">{manual?'按住按钮或键盘操控迎角 · R 重置':mode==='tunnel'?'气流为教学示意':inFlight?'同一时钟 · 2 倍速':'拖动旋转 · 滚轮缩放'}</span>
+          {!manual&&<span className="gesture">{mode==='tunnel'?'气流为教学示意':inFlight?'同一时钟 · 2 倍速':'拖动旋转 · 滚轮缩放'}</span>}
           {inFlight&&!manual&&<div className="timeline">
             <button onClick={()=>{if(final)setTime(0);setPlay(!play)}}>{final?'重播':play?'暂停':'继续'}</button>
             <input type="range" aria-label="试飞时间" min="0" max={duration} step=".01" value={time}

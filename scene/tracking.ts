@@ -14,7 +14,7 @@ export function poseAt(flight:Flight,time:number,lane:number) {
     rotor:sample.t * (10 + flight.design.power*.062)
   }
 }
-export type Pose=ReturnType<typeof poseAt>
+export type Pose=ReturnType<typeof poseAt> & {live?:boolean}
 
 // 地面保持俯视以分开两条跑道，离地后逐渐降至沿海岸的侧视角。
 // 由高度而非帧间差值驱动，倒放或跳到同一时刻仍得到同一机位。
