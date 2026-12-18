@@ -2,8 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as T from 'three'
 import type { SceneProps } from '../shared/types'
-import { runway } from '../physics/flight'
-import { axleY, blocks, deckY, postOffset, makePlane, makeIsland, makeWater, makeRunway, propX, propRadius } from './blocks'
+import { axleY, blocks, deckY, postOffset, makePlane, makeIsland, makeWater, makeRunway, propX, propRadius, gateX } from './blocks'
 import { makeApron, makeHangarWall, makeMeasure, makeTunnelFloor } from './lab'
 import type { Pose } from './tracking'
 import { Streamlines } from './Streamlines'
@@ -191,8 +190,9 @@ export function Airstrip({obstacle,planes}:{obstacle:number;planes:Pose[]}){
   const strips=useMemo(()=>makeRunway(obstacle,dual),[obstacle,dual])
   const gate=useMemo(()=>{
     const edge=postOffset(dual)
+    // 与 makeRunway 的标杆同位：终点线后 6 米，失败停机的机头不会穿过横杆。
     const mesh=blocks(b=>{
-      for(let j=-edge;j<edge;j+=1)b(runway,deckY+obstacle-.035,j+.28,.07,.07,.56,'#fff5ce')
+      for(let j=-edge;j<edge;j+=1)b(gateX,deckY+obstacle-.035,j+.28,.07,.07,.56,'#fff5ce')
     })
     const material=mesh.material as T.MeshLambertMaterial
     material.transparent=true

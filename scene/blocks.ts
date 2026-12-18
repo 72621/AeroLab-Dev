@@ -232,6 +232,10 @@ export function makeWater(){
 
 export const laneOffset = 8.5
 export const postOffset = (dual:boolean) => (dual ? laneOffset : 0) + 14
+// 终点线保持在 finishX；标杆组向后让出机头余量（propX≈3.62）。
+// 失败飞机停在终点线时机头约伸出 3.6，标杆放在 +6 处避免穿过机身。
+// 仅调整绘制位置，判定仍以 finishX 处的高度为准，不改物理数据。
+export const gateX = finishX + 6
 
 export function makeRunway(obstacle:number,compare:boolean) {
   const rand=random(547)
@@ -283,10 +287,10 @@ export function makeRunway(obstacle:number,compare:boolean) {
     const edge=postOffset(compare)
     for (const side of [-1,1]) {
       const z=edge*side
-      b(finishX,0,z,.84,.28,.84,dark)
+      b(gateX,0,z,.84,.28,.84,dark)
       const n=Math.ceil(obstacle*2)
-      for(let j=0;j<n;j++)b(finishX,deckY+j*obstacle/n,z,.34,obstacle/n,.34,j%2?white:red)
-      b(finishX,deckY+obstacle,z,.5,.16,.5,yellow)
+      for(let j=0;j<n;j++)b(gateX,deckY+j*obstacle/n,z,.34,obstacle/n,.34,j%2?white:red)
+      b(gateX,deckY+obstacle,z,.5,.16,.5,yellow)
     }
   })
 }
