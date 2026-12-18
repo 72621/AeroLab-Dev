@@ -10,7 +10,7 @@ export function poseAt(flight:Flight,time:number,lane:number) {
   return {
     flight, sample, z:lane*laneOffset,
     y:sample.height+deckY,
-    pitch:Math.min(sample.height*.21,.21,flight.design.alpha*Math.PI/180),
+    pitch:Math.min(0.24,flight.design.alpha*Math.PI/180*.85+sample.height*.08),
     rotor:sample.t * (10 + flight.design.power*.062)
   }
 }

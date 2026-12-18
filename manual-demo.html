@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AeroLab · 手动试飞演示（B 模块试用）</title>
+    <style>
+      body { margin: 0; background: #0b1f2b; color: #cfe8f7; font-family: "Microsoft YaHei", system-ui, sans-serif; }
+      header { padding: 10px 16px; font-size: 16px; background: #12354a; border-bottom: 1px solid #1e4a63; }
+      header b { color: #7fd4ff; }
+      #wrap { max-width: 980px; margin: 12px auto; padding: 0 12px; }
+      canvas { width: 100%; border: 1px solid #1e4a63; border-radius: 8px; background: #0d3b52; }
+      #gauges { display: flex; gap: 18px; margin: 12px 0; flex-wrap: wrap; }
+      .gauge { flex: 1; min-width: 190px; background: #12354a; border-radius: 8px; padding: 8px 10px; }
+      .gauge .label { font-size: 12px; color: #8fb6c9; }
+      .gauge .value { font-size: 18px; font-weight: bold; font-variant-numeric: tabular-nums; }
+      .score { position: relative; height: 10px; background: #0a2030; border-radius: 5px; margin-top: 4px; overflow: hidden; }
+      .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 5px; }
+      #lift-score::after { content: ""; position: absolute; left: 66.7%; top: -3px; bottom: -3px; width: 2px; background: #fff8; }
+      #state { background: #12354a; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; }
+      #read-state { font-size: 15px; font-weight: bold; }
+      #read-extra { font-size: 12px; color: #8fb6c9; margin-top: 6px; }
+      #buttons { display: flex; gap: 10px; margin: 12px 0; }
+      button { flex: 1; font-size: 16px; padding: 12px; border: 0; border-radius: 8px; cursor: pointer; font-weight: bold; }
+      #btn-up { background: #ffb84d; color: #201200; }
+      #btn-down { background: #4dd2ff; color: #00222e; }
+      #btn-up:active, #btn-down:active { filter: brightness(1.2); }
+      .hint { font-size: 12px; color: #8fb6c9; line-height: 1.6; margin-top: 6px; }
+    </style>
+  </head>
+  <body>
+    <header><b>AeroLab</b> · 手动试飞演示（B 模块试用页，不参与正式界面与构建）</header>
+    <div id="wrap">
+      <canvas id="demo" width="960" height="480"></canvas>
+      <div id="gauges">
+        <div class="gauge"><div class="label">迎角 α</div><div class="value" id="read-alpha">0°</div>
+          <div class="score"><div class="fill" id="bar-alpha"></div></div></div>
+        <div class="gauge"><div class="label">空速</div><div class="value" id="read-speed">0 m/s</div>
+          <div class="score"><div class="fill" id="bar-speed"></div></div></div>
+        <div class="gauge"><div class="label">升力（虚线=重力参考）</div><div class="value" id="read-lift">0 N</div>
+          <div class="score" id="lift-score"><div class="fill" id="bar-lift"></div></div></div>
+        <div class="gauge"><div class="label">重力</div><div class="value" id="read-weight">0 N</div>
+          <div class="score"><div class="fill" style="width:66.7%;background:#4d7f9f"></div></div></div>
+      </div>
+      <div id="state"><div id="read-state">滑跑中</div><div id="read-extra"></div></div>
+      <div id="buttons">
+        <button id="btn-up">▲ 拉杆（增大迎角）</button>
+        <button id="btn-down">▼ 推杆（减小迎角）</button>
+      </div>
+      <p class="hint" id="hint"></p>
+    </div>
+    <script type="module" src="/physics/manual-demo.ts"></script>
+  </body>
+</html>
