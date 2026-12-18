@@ -15,7 +15,8 @@ const home:Record<Mode,View>={
   workshop:{yaw:.84,pitch:.54,zoom:1},
   tunnel:{yaw:.24,pitch:.132,zoom:1},
   flight:{yaw:.32,pitch:.32,zoom:1},
-  academy:{yaw:.62,pitch:.42,zoom:1}
+  // 学习工坊第一人称：yaw=0 正对黑板，pitch 为视线高度偏置。
+  academy:{yaw:0,pitch:.02,zoom:1}
 }
 // 基地全景：扩大到包含北侧大陆与南侧学习工坊后的岛屿范围。
 const baseYaw=.29, basePitch=.59, baseSize=86
@@ -47,10 +48,6 @@ function Rig({mode,rig,labels,planes}:RigProps){
       target.set(0,-1,4)
       scale=Math.max(.0001,Math.min(w/baseSize,h/48)*zoom)
     }
-    if(mode==='academy'){
-      target.set(0,2.2,29.4)
-      scale=Math.min(w/22,Math.min(h,520)/13)*zoom
-    }
     if(mode==='tunnel'){
       target.set(0,0,0)
       scale=Math.min(w/18,h/10.4)*zoom
@@ -63,6 +60,16 @@ function Rig({mode,rig,labels,planes}:RigProps){
     if(light.current) {
       focus.position.copy(target)
       light.current.position.copy(target).add(pt.set(-33,65,24))
+    }
+    // 学习工坊第一人称：相机直接落在建筑前的地面高度，替代环绕机位。
+    if(mode==='academy'){
+      const eye=1.55+Math.sin(yaw)*3.2
+      camera.position.set(Math.sin(yaw)*7.5,eye,27.4-Math.cos(yaw)*3.2)
+      camera.lookAt(target)
+      camera.zoom=Math.min(w/16,Math.min(h,520)/9)*zoom
+      camera.updateProjectionMatrix()
+      camera.updateMatrixWorld()
+      return
     }
     camera.zoom=scale
     camera.position.set(Math.sin(yaw)*Math.cos(pitch)*150,Math.sin(pitch)*150,Math.cos(yaw)*Math.cos(pitch)*150).add(target)
@@ -177,7 +184,7 @@ export function World(props:SceneProps) {
       <button className={'pin pin'+i} key={p.mode} ref={v=>{labels.current[i]=v}}
         onClick={()=>onNavigate(p.mode)}><span/>{p.name}</button>)}
     {supported&&mode==='academy'&&<div className="flow-label academy-label">
-      <b aria-hidden="true">▶</b> 学习工坊 · 失速与改装原理
+      <b aria-hidden="true">👁</b> 第一人称 · 拖动环视 · 滚轮缩放
     </div>}
     {supported&&mode==='workshop'&&<button className="span-label" onClick={()=>{
       if(rig.current.pitch>1.4)reset()
