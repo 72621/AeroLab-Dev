@@ -1,4 +1,4 @@
-import type { Design, Mission } from '../shared/types'
+import type { Design, Flight, Mission, Sample } from '../shared/types'
 import { constrain, criticalAngle, runway, totalMass, tunnel } from './flight'
 
 export interface ManualInput {
@@ -25,6 +25,8 @@ export interface ManualState {
   liftoff: number | null
   exceeded: boolean
   energy: number
+  /** 0.1s 间隔的遥测采样，结构与自动模拟的 Sample 一致，可直接喂给 3D 回放。 */
+  samples: Sample[]
 }
 
 export interface ManualOptions {
@@ -42,9 +44,15 @@ export interface ManualFlight {
   step(dt: number, input: ManualInput): ManualState
   /** 回到初始状态（同一机型）。 */
   reset(): ManualState
+  /** 当前飞行的只读快照：samples 就是 0.1s 遥测，可直接交给原 3D 场景回放。 */
+  flight(): Flight
 }
 
 const G = 9.81
+
+function zeroSample(): Sample {
+  return { t: 0, x: 0, height: 0, speed: 0, lift: 0, energy: 0 }
+}
 
 function freshState(d: Design, m: Mission): ManualState {
   return {
@@ -53,6 +61,7 @@ function freshState(d: Design, m: Mission): ManualState {
     stalled: d.alpha > criticalAngle,
     stallWarning: d.alpha >= criticalAngle - 1.5 && d.alpha <= criticalAngle,
     airborne: false, liftoff: null, exceeded: false, energy: 0,
+    samples: [zeroSample()],
   }
 }
 
@@ -114,6 +123,10 @@ export function createManualFlight(input: Design, m: Mission, opts: ManualOption
       state.cd = aeroFinal.cd
       state.stalled = state.alpha > criticalAngle
       state.stallWarning = !state.stalled && state.alpha >= criticalAngle - 1.5
+      const last = state.samples[state.samples.length - 1]!
+      if (state.t - last.t >= .1 - 1e-9) {
+        state.samples.push({ t: state.t, x: state.x, height: state.height, speed: state.airspeed, lift: state.lift, energy: state.energy })
+      }
     }
     return state
   }
@@ -123,5 +136,10 @@ export function createManualFlight(input: Design, m: Mission, opts: ManualOption
     return state
   }
 
-  return { state, step, reset }
+  function flight(): Flight {
+    const end = state.samples[state.samples.length - 1] ?? zeroSample()
+    return { design: d, samples: state.samples, end, liftoff: state.liftoff, passed: false, score: 0, reason: '手动试飞' }
+  }
+
+  return { state, step, reset, flight }
 }

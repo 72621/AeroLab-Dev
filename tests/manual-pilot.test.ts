@@ -87,3 +87,25 @@ test('手动试飞：能耗与空速遥测正确', () => {
   assert.ok(Math.abs(f.state.airspeed - air) < 1e-6)
   assert.ok(Math.abs(f.state.thrust - .8 * 175 * 1000 / Math.max(18, f.state.airspeed)) < 1e-9)
 })
+
+test('手动试飞：0.1s 遥测采样与飞行快照可喂给原 3D 场景', () => {
+  const f = createManualFlight({ area: 19, mass: 920, power: 175, alpha: 12 }, m1)
+  for (let i = 0; i < 50; i++) f.step(0.02, { pitch: 0 })
+  const s = f.state
+  assert.ok(s.samples.length >= 10 && s.samples.length <= 12, `samples.length=${s.samples.length}`)
+  assert.equal(s.samples[0]!.t, 0)
+  for (let i = 1; i < s.samples.length; i++) {
+    const a = s.samples[i - 1]!
+    const b = s.samples[i]!
+    assert.ok(b.t - a.t >= .09 && b.t - a.t <= .11, `Δ=${b.t - a.t}`)
+    assert.ok(Number.isFinite(b.x) && Number.isFinite(b.height) && Number.isFinite(b.speed))
+    assert.ok(b.x >= a.x - 1e-9)
+  }
+  const snap = f.flight()
+  assert.equal(snap.samples, s.samples)
+  assert.equal(snap.liftoff, s.liftoff)
+  assert.equal(snap.end, s.samples[s.samples.length - 1])
+  f.reset()
+  assert.equal(f.state.samples.length, 1)
+  assert.equal(f.state.samples[0]!.t, 0)
+})

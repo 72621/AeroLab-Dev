@@ -185,7 +185,7 @@ function App(){
     <main className="wrap">
       <div className="layout">
         <section className="viewer" aria-label="三维航空实验区">
-          {manual?<ManualFlight mission={mission} design={design} key={task}/>:
+          {manual?<ManualFlight mission={mission} design={design} wind={wind} key={task}/>:
             <World {...{mode,mission,design,windSpeed:wind,primary,comparison,time,resetView:home,onNavigate:navigate}}/>}
           <div className="hud"><i/>{manual?'手动试飞':mode==='base'?'晴空岛':modeName}<em/>{
             manual?'W/↑ 拉 · S/↓ 推':inFlight?'地速 '+current.speed.toFixed(1)+' m/s':mode==='tunnel'?'风速 '+wind+' m/s':
