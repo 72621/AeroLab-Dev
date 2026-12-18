@@ -200,3 +200,28 @@ form input { min-width: 0; flex: 1; border-radius: 8px; padding: 11px; border: 1
   .history { white-space: normal }
   .hud>i { display: none }
 }
+
+/* --- 手动试飞 --- */
+.manual { position: absolute; inset: 0; display: flex; background: linear-gradient(#9fdcf2,#e5f4ef 50%,#b9ddc4) }
+.manual canvas { flex: 1; min-width: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated }
+.manual-gauges { position: absolute; top: 14px; left: 14px; z-index: 1; display: grid; gap: 6px; min-width: 208px; padding: 10px 13px; border-radius: 9px; background: #12374eee; color: #f6fcf9; font-size: 13px; font-weight: 650; box-shadow: 0 2px #0d233b80; pointer-events: none }
+.manual-gauges .g { display: flex; justify-content: space-between; gap: 16px }
+.manual-gauges strong { font-variant-numeric: tabular-nums }
+.manual-gauges .warn { color: #ffd0a8 }
+.manual-gauges .good { color: #a9e6c4 }
+.manual-alphabar { position: relative; height: 10px; overflow: hidden; border-radius: 5px; margin: 2px 0 4px; background: linear-gradient(90deg,#3ec46d 0 41.7%,#ffcc55 41.7% 46.7%,#e44b3a 46.7% 100%) }
+.manual-alphabar i { position: absolute; top: -2px; bottom: -2px; width: 3px; background: #fff; box-shadow: 0 0 0 1px #12374e80 }
+.manual-hint { position: absolute; top: 14px; right: 14px; z-index: 1; padding: 5px 10px; border-radius: 6px; background: #fffef0e8; font-size: 12px; font-weight: 650; pointer-events: none }
+.manual-controls { position: absolute; left: 14px; bottom: 14px; z-index: 1; display: flex; gap: 9px; align-items: stretch }
+.manual-controls .stick { min-width: 92px; min-height: 54px; border-radius: 9px; border: 1.5px solid var(--ink); font-weight: 800; font-size: 15px; box-shadow: 0 3px var(--ink) }
+.manual-controls .stick:active { transform: translateY(2px); box-shadow: 0 1px var(--ink) }
+.manual-controls .pull { background: var(--sun) }
+.manual-controls .push { background: #b9d9e8 }
+.manual-controls .resetbtn { min-width: 92px; min-height: 54px; padding: 0 12px; border-radius: 9px; border: 1.5px solid var(--ink); background: #fffef7; font-weight: 700; box-shadow: 0 2px var(--ink) }
+@media(max-width:600px){
+  .manual-gauges { top: 8px; left: 8px; min-width: 160px; font-size: 11px; padding: 8px 10px }
+  .manual-gauges .g { gap: 8px }
+  .manual-hint { top: 8px; right: 8px; font-size: 11px }
+  .manual-controls { left: 8px; bottom: 10px; gap: 7px }
+  .manual-controls .stick, .manual-controls .resetbtn { min-width: 74px; min-height: 48px; font-size: 13px }
+}
