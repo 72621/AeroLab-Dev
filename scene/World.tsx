@@ -135,7 +135,7 @@ export function World(props:SceneProps & {onLesson?:(id:ExhibitId)=>void;live?:{
     return comparison
       ?[poseAt(primary,time,1),poseAt(comparison,time,-1)]
       :[poseAt(primary,time,0)]
-  },[mode,primary,comparison,time,live])
+  },[mode,primary,comparison,time,live,live?.current])
   function reset(){rig.current={...home[mode]}}
   function zoom(factor:number){
     const v=rig.current

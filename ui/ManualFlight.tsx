@@ -25,6 +25,24 @@ function livePose(engine: Engine): Pose {
   }
 }
 
+// pose 对象只创建一次（planes memo 缓存了它的引用；替换对象会让 3D 停在旧引用上）。
+// 重置/换机型时原地同步字段，之后 RAF 循环继续逐帧改写同一对象。
+function syncPose(pose: Pose, engine: Engine): void {
+  const f = engine.flight()
+  const s = f.samples.length ? f.samples[f.samples.length - 1] : f.end
+  pose.flight = f
+  const sp = pose.sample
+  sp.t = s.t
+  sp.x = s.x
+  sp.height = s.height
+  sp.speed = s.speed
+  sp.lift = s.lift
+  sp.energy = s.energy
+  pose.y = s.height + deckY
+  pose.pitch = 0
+  pose.rotor = s.t * (10 + f.design.power * .062)
+}
+
 export default function ManualFlight({ mission, design, wind = 0 }: { mission: Mission; design: Design; wind?: number }) {
   const engineRef = useRef<Engine | null>(null)
   if (!engineRef.current) engineRef.current = createManualFlight(design, mission)
@@ -35,7 +53,7 @@ export default function ManualFlight({ mission, design, wind = 0 }: { mission: M
 
   useEffect(() => {
     engineRef.current = createManualFlight(design, mission)
-    liveRef.current = livePose(engineRef.current)
+    syncPose(liveRef.current!, engineRef.current)
     pitchRef.current = 0
     setState(engineRef.current!.state)
   }, [design, mission])
@@ -43,7 +61,7 @@ export default function ManualFlight({ mission, design, wind = 0 }: { mission: M
   const reset = useCallback(() => {
     const eng = engineRef.current!
     setState(eng.reset())
-    liveRef.current = livePose(eng)
+    syncPose(liveRef.current!, eng)
   }, [])
 
   const setPitch = useCallback((v: 0 | 1 | -1) => { pitchRef.current = v }, [])
