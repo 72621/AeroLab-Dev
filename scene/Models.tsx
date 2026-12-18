@@ -11,8 +11,7 @@ export const pins = [
   {mode:'workshop', name:'设计工坊', point:new T.Vector3(-15,7,-9)},
   {mode:'tunnel', name:'虚拟风洞', point:new T.Vector3(15,8,-9)},
   {mode:'flight', name:'极限试飞', point:new T.Vector3(3,.5,8)},
-  {mode:'academy', name:'学习工坊', point:new T.Vector3(0,3.4,30.2)}
-] as const
+  {mode:'academy', name:'学习工坊', point:new T.Vector3(0,3.4,30.2)}] as const
 const orange='#ff7225', blue='#1186fe'
 
 function Batch({mesh}:{mesh:T.InstancedMesh}) {
@@ -24,13 +23,13 @@ function Batch({mesh}:{mesh:T.InstancedMesh}) {
   return <primitive object={mesh}/>
 }
 
-function Plane({area,color=orange,incidence=0,rotor,power=125}:{
-  area:number;color?:string;incidence?:number;rotor?:number;power?:number
+export function Plane({area,color=orange,incidence=0,rotor,power=125,paused=false}:{
+  area:number;color?:string;incidence?:number;rotor?:number;power?:number;paused?:boolean
 }) {
   const mesh=useMemo(()=>makePlane(area,color,incidence),[area,color,incidence])
   const blades=useRef<T.Group>(null)
   useFrame((_,dt)=>{
-    if(blades.current){
+    if(blades.current&&!paused){
       blades.current.rotation.x=rotor??(blades.current.rotation.x+dt*(5+power*.052))
     }
   })
@@ -149,28 +148,6 @@ export function WindTunnel({design,windSpeed}:SceneProps) {
     <group rotation-z={design.alpha*Math.PI/180}>
       <group position-y={-axleY}><Plane area={design.area} rotor={.65}/></group>
     </group>
-  </>
-}
-
-// 学习工坊场景：南侧岛上的教学建筑与一块演示黑板，镜头看向屋顶与露天讲堂。
-export function Academy({design}:SceneProps){
-  const building=useMemo(makeAcademy,[])
-  return <>
-    <fog attach="fog" args={['#cfeaf0',70,190]}/>
-    <Batch mesh={building}/>
-    <mesh position={[0,.34,28.4]} rotation-x={-Math.PI/2} receiveShadow>
-      <circleGeometry args={[5.6, 48]}/>
-      <meshLambertMaterial color="#c9c2a8"/>
-    </mesh>
-    {/* 讲堂讲台上的演示黑板，显示当前迎角与失速状态 */}
-    <mesh position={[0,2.1,26.8]} rotation-y={Math.PI}>
-      <boxGeometry args={[4.2,1.7,.08]}/>
-      <meshLambertMaterial color={design.alpha>14?'#7a3b2a':'#1e4a3a'}/>
-    </mesh>
-    <mesh position={[0,3.6,29.6]}>
-      <boxGeometry args={[2.2,.4,.1]}/>
-      <meshBasicMaterial color="#ffd24a"/>
-    </mesh>
   </>
 }
 

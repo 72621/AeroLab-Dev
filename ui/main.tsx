@@ -8,6 +8,8 @@ import type { Design, Flight, Mode, Sample } from '../shared/types'
 import { Chart } from './Chart'
 import gull from './gull.svg'
 import './style.css'
+import { LearningWorkshop } from './LearningWorkshop'
+import { readProgress } from './lessons'
 
 const pages = { base:'实验基地', workshop:'设计工坊', tunnel:'虚拟风洞', flight:'极限试飞', academy:'学习工坊' }
 const symbols={
@@ -86,7 +88,8 @@ function ReplayReadout({a,b,time}:{a:Flight;b?:Flight;time:number}){
   </div>
 }
 function App(){
-  const [mode,setMode]=useState<Mode>('base')
+  const [mode,setMode]=useState<Mode>(()=>new URLSearchParams(location.search).get('module')==='academy'?'academy':'base')
+  const [progress,setProgress]=useState(readProgress)
   const [task,setTask]=useState(1)
   const mission=missions[task-1]
   const [design,setDesign]=useState<Design>(mission.initial)
@@ -118,7 +121,7 @@ function App(){
   const final=time>=duration
   const inFlight=mode==='flight'
   const modeName=pages[mode]
-  const heading=mode==='base'?mission.name:mode==='workshop'?'定制你的飞机':mode==='tunnel'?'气流与迎角':mode==='academy'?'学习工坊':comparison?'双机对照':'试飞记录'
+  const heading=mode==='base'?mission.name:mode==='workshop'?'定制你的飞机':mode==='tunnel'?'气流与迎角':comparison?'双机对照':'试飞记录'
   const failure=diagnose(primary,mission)
   useEffect(()=>{
     if(location.protocol!=='file:')fetch('/api/mentor').then(r=>r.json()).then(v=>setEnabled(!!v.enabled)).catch(()=>{})
@@ -195,8 +198,7 @@ function App(){
     '从蓝顶机库开始，给橙色飞机换一副机翼。跑道只有 200 米，看看它能不能飞起来。',
     '这架飞机推力充足，升力却很小。进风洞试试把迎角从 21° 慢慢调低。',
     '这次多了 500 kg 货物。先算算翼载荷，再想想如何给爬升留出距离。'
-  ][task-1]:mode==='academy'?
-    '学习工坊里是最重要的两课：迎角超过 '+criticalAngle+'° 会失速，升力系数先升后降；每次只改一个参数，才能看清它的影响。':mode==='tunnel'?(calibrated.stalled?'气流开始分离。注意迎角增大时，升力系数反而下降了。':'保持机翼面积和迎角不变，把风速加倍。观察升力会变成原来的几倍。'):
+  ][task-1]:mode==='tunnel'?(calibrated.stalled?'气流开始分离。注意迎角增大时，升力系数反而下降了。':'保持机翼面积和迎角不变，把风速加倍。观察升力会变成原来的几倍。'):
     inFlight&&comparison?'蓝机改动为'+changes(design,comparison.design)+'。两架飞机使用相同载荷和风速。':failure
   return <>
     <header><div className="wrap top">
@@ -207,6 +209,14 @@ function App(){
       <button className="archive" onClick={()=>setDialog('archive')}><Icon k="archive"/>飞行档案{archive.length>0&&<b>{archive.length}</b>}</button>
     </div></header>
     <main className="wrap">
+      {mode==='academy'?<LearningWorkshop {...{mode,mission,design,windSpeed:wind,primary,time,resetView:home,onNavigate:navigate,progress}}
+        onProgress={setProgress} onAsk={()=>setDialog('mentor')} onApply={(plane,speed)=>{
+          resetAnswer()
+          setDesign(constrain(plane,mission))
+          setWind(speed)
+          navigate('tunnel')
+          window.scrollTo(0,0)
+        }}/>:<>
       <div className="layout">
         <section className="viewer" aria-label="三维航空实验区">
           <World {...{mode,mission,design,windSpeed:wind,primary,comparison,time,resetView:home,onNavigate:navigate}}/>
@@ -230,7 +240,7 @@ function App(){
           <div className="heading"><h1>{heading}</h1>
             {(mode==='workshop'||mode==='tunnel')&&<button className="reset" onClick={()=>{resetAnswer();setDesign(mission.initial);setWind(30)}}><Icon k="reset"/>重置</button>}
           </div>
-          <p className="target">{mode==='tunnel'?'观察迎角改变时的升力与气流分离。':mode==='academy'?'看懂失速，再回到工坊动手改一个参数。':mission.target}</p>
+          <p className="target">{mode==='tunnel'?'观察迎角改变时的升力与气流分离。':mission.target}</p>
           {mode==='base'&&<>
             <div className="runway-icon" aria-hidden="true"><div/><Icon k="flight"/><div/></div>
             <div className="grid">
@@ -257,24 +267,6 @@ function App(){
             <p className={calibrated.stalled?'warn tip':'good tip'}>{calibrated.stalled?'失速区':'附着流区'} · 本机型临界迎角 {criticalAngle}°</p>
             <button className="primary" onClick={()=>launch()}>用当前迎角试飞<Icon k="flight"/></button>
           </>}
-          {mode==='academy'&&<>
-            <div className="grid">
-              <Readout label="失速阈值" value={criticalAngle+'°'}/><Readout label="当前迎角" value={design.alpha+'°'}/>
-              <Readout label="升力系数" value={calibrated.cl.toFixed(3)}/><Readout label="当前状态" value={calibrated.stalled?'失速':'附着流'}/>
-            </div>
-            <div className="lesson">
-              <h2>第一课 · 失速与迎角 ({design.alpha}° / 阈值 {criticalAngle}°)</h2>
-              <p>升力系数峰值出现在 {criticalAngle}°；迎角超过它后气流分离，升力系数开始下降，这就是失速。</p>
-              <div className="curve">
-                {Array.from({length:13},(_,i)=>{const a=i*2, cl=tunnel(design,a).cl
-                  return <i key={i} className={(a===design.alpha?'on ':'')+(a>criticalAngle?'stall':'')}
-                    style={{height:Math.round(cl*46)+'px'}} title={`${a}° · Cl ${cl.toFixed(3)}`}/>})}
-              </div>
-              <p className="tip">每次只改一个参数，才能看清它的影响。曲线：迎角 0–24°，柱高为升力系数 Cl。</p>
-            </div>
-            <div className="buttons"><button className="secondary" onClick={()=>navigate('tunnel')}>进风洞验证</button>
-            <button className="primary" onClick={()=>navigate('workshop')}>回工坊改装<Icon k="arrow"/></button></div>
-          </>}
           {inFlight&&<>
             <MetricTable a={primary} b={comparison}/>
             <ReplayReadout a={primary} b={comparison} time={time}/>
@@ -300,6 +292,7 @@ function App(){
         </div>
       </section>
       {inFlight&&<Chart a={primary} b={comparison} time={time}/>}
+      </>}
       <footer><span>AEROLAB　/　云端造物局</span><span>教学仿真 · 示例机型与模拟数据</span></footer>
     </main>
     <dialog ref={modal} onCancel={()=>setDialog(null)} onClick={e=>{if(e.target===modal.current)setDialog(null)}}>
@@ -312,6 +305,7 @@ function App(){
             <span>{missions[r.task-1].name} · {r.b?'双机':'单机'}<small>{r.at}　{r.b?(changes(r.a,r.b)?'改动：'+changes(r.a,r.b):'两架参数相同'):`机翼面积 ${r.a.area} m² · 迎角 ${r.a.alpha}° · 功率 ${r.a.power} kW`}</small></span>载入
           </button>)}
         </>:<>
+          {mode==='academy'&&<p className="target">课堂调参只作预览。要让导师复盘这一组数值，请先点「应用到风洞」。</p>}
           <p className="target">{enabled
             ? '提问时会向模型发送问题和最近 '+historyLimit+' 轮对话。复盘和改装时还会发送试飞参数。'
             : '本地模式支持起飞、升力与失速问答，也能复盘和试算。'}</p>

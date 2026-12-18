@@ -4,7 +4,10 @@ import { Canvas, useFrame } from '@react-three/fiber'
 import * as T from 'three'
 import type { Mode, SceneProps } from '../shared/types'
 import { criticalAngle } from '../physics/flight'
-import { Airstrip, Island, pins, WindTunnel, Workshop, Academy } from './Models'
+import { Airstrip, Island, pins, WindTunnel, Workshop } from './Models'
+import { Academy } from './Academy'
+import { exhibits, MAP, spawn } from './academyKit'
+import type { ExhibitId } from './academyKit'
 import { wingSpan } from './blocks'
 import { flightFrame, flightView, poseAt } from './tracking'
 import type { Pose, View } from './tracking'
@@ -61,14 +64,8 @@ function Rig({mode,rig,labels,planes}:RigProps){
       focus.position.copy(target)
       light.current.position.copy(target).add(pt.set(-33,65,24))
     }
-    // 学习工坊第一人称：相机直接落在建筑前的地面高度，替代环绕机位。
     if(mode==='academy'){
-      const eye=1.55+Math.sin(yaw)*3.2
-      camera.position.set(Math.sin(yaw)*7.5,eye,27.4-Math.cos(yaw)*3.2)
-      camera.lookAt(target)
-      camera.zoom=Math.min(w/16,Math.min(h,520)/9)*zoom
-      camera.updateProjectionMatrix()
-      camera.updateMatrixWorld()
+      // 学习工坊展厅为第一人称：相机由 Academy 的玩家控制接管，此处不设置环绕机位。
       return
     }
     camera.zoom=scale
@@ -124,13 +121,14 @@ function TunnelLegend({alpha}:{alpha:number}){
   </div>
 }
 
-export function World(props:SceneProps) {
+export function World(props:SceneProps & {onLesson?:(id:ExhibitId)=>void}) {
   const {mode,resetView,onNavigate,design,primary,comparison,time}=props
   const el=useRef<HTMLDivElement>(null)
   const rig=useRef<View>({...home[mode]})
   const labels=useRef<(HTMLElement|null)[]>([])
   const fingers=useRef(new Map<number,{x:number;y:number}>())
   const [supported]=useState(()=>!!document.createElement('canvas').getContext('webgl2'))
+  const [hit,setHit]=useState<ExhibitId|null>(null)
   const planes=useMemo(()=>mode!=='flight'?[]:comparison?
     [poseAt(primary,time,1),poseAt(comparison,time,-1)]:[poseAt(primary,time,0)],
     [mode,primary,comparison,time])
@@ -165,27 +163,43 @@ export function World(props:SceneProps) {
     fingers.current.set(e.pointerId,{x,y})
   }
   function release(e:PointerEvent<HTMLDivElement>){fingers.current.delete(e.pointerId)}
-  return <div className={'world '+mode} ref={el}>
+  const hitExhibit=hit?exhibits.find(e=>e.id===hit):undefined
+  return <div className={'world '+mode} ref={el} onWheelCapture={mode==='academy'?(e=>e.stopPropagation()):undefined}>
     {supported?<div className="stage" onPointerDown={e=>{
+      if(mode==='academy')return
       fingers.current.set(e.pointerId,{x:e.clientX,y:e.clientY})
       if(e.target instanceof HTMLCanvasElement)e.target.setPointerCapture(e.pointerId)
-    }} onPointerMove={move} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}>
-      <Canvas orthographic shadows="percentage" camera={{near:.1,far:480,position:[35,65,100]}} dpr={1}
-        gl={{antialias:false,alpha:true,powerPreference:'high-performance'}}>
-        <Rig key={mode} mode={mode} planes={planes} rig={rig} labels={labels}/>
+    }} onPointerMove={mode==='academy'?undefined:move} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}>
+      <Canvas key={mode==='academy'?'academy':'world'} orthographic={mode!=='academy'}
+        shadows="percentage"
+        camera={mode==='academy'
+          ?{fov:65,near:.05,far:80,position:[spawn.x,MAP.eye,spawn.z]}
+          :{near:.1,far:480,position:[35,65,100]}} dpr={1}
+        gl={{antialias:mode==='academy',alpha:true,powerPreference:'high-performance'}}>
+        {mode==='academy'
+          ?<Academy {...props} onHit={setHit} onLesson={props.onLesson}/>
+          :<Rig key={mode} mode={mode} planes={planes} rig={rig} labels={labels}/>}
         {mode==='base'&&<Island {...props}/>}
         {mode==='workshop'&&<Workshop {...props}/>}
         {mode==='tunnel'&&<WindTunnel {...props}/>}
         {mode==='flight'&&<Airstrip obstacle={props.mission.obstacle} planes={planes}/>}
-        {mode==='academy'&&<Academy {...props}/>}
       </Canvas>
     </div>:<div className="unsupported">当前浏览器未启用 WebGL 2。仍可用参数面板和数据曲线完成实验。</div>}
     {mode==='base' && supported && pins.map((p,i)=>
       <button className={'pin pin'+i} key={p.mode} ref={v=>{labels.current[i]=v}}
         onClick={()=>onNavigate(p.mode)}><span/>{p.name}</button>)}
-    {supported&&mode==='academy'&&<div className="flow-label academy-label">
-      <b aria-hidden="true">👁</b> 第一人称 · 拖动环视 · 滚轮缩放
-    </div>}
+    {supported&&mode==='academy'&&<>
+      <div className="academy-view">
+        <div className="academy-crosshair" aria-hidden="true"/>
+        {hitExhibit&&<button className="academy-tip" onClick={()=>props.onLesson?.(hitExhibit.id)}>
+          <b>{hitExhibit.title}</b>
+          <small>开始实验 →</small>
+        </button>}
+      </div>
+      <div className="flow-label academy-label">
+        拖动环视 · 点击展板学习
+      </div>
+    </>}
     {supported&&mode==='workshop'&&<button className="span-label" onClick={()=>{
       if(rig.current.pitch>1.4)reset()
       else rig.current={yaw:Math.PI/2,pitch:1.568,zoom:1}
@@ -199,7 +213,7 @@ export function World(props:SceneProps) {
         aria-label={(i?'蓝机':'橙机')+'高度'} ref={v=>{labels.current[i]=v}}>
         {p.sample.height.toFixed(1)} m
       </span>)}
-    {supported&&<div className="camera-tools">
+    {supported&&mode!=='academy'&&<div className="camera-tools">
       <button aria-label="放大场景" onClick={()=>zoom(1.2)}>+</button>
       <button aria-label="缩小场景" onClick={()=>zoom(1/1.2)}>−</button>
       <button aria-label="复位视角" onClick={reset}>⟲</button>
