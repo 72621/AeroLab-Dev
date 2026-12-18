@@ -24,9 +24,6 @@ const home:Record<Mode,View>={
 // 基地全景：扩大到包含北侧大陆与南侧学习工坊后的岛屿范围。
 const baseYaw=.29, basePitch=.59, baseSize=86
 // 基地标签锚点：四个可点击建筑。学习工坊在南侧高地上。
-const pinAnchors=[
-  {x:-15,y:7,z:-9},{x:15,y:8,z:-9},{x:3,y:.5,z:8},{x:0,y:3.2,z:30.2}
-] as const
 
 type RigProps = {
   mode:Mode
@@ -79,10 +76,10 @@ function Rig({mode,rig,labels,planes}:RigProps){
       pins.forEach((pin,i)=>{
         const el=labels.current[i]
         if(!el)return
-        pt.set(pinAnchors[i].x,pinAnchors[i].y,pinAnchors[i].z).project(camera)
+        pt.set(pin.point.x,pin.point.y,pin.point.z).project(camera)
         const x0=(pt.x+1)*w/2, y0=(1-pt.y)*h/2
         const x=T.MathUtils.clamp(x0,gap/2,w-gap/2)
-        let y=T.MathUtils.clamp(y0,i===3?h-86:mobile?70:90,h-56)
+        let y=T.MathUtils.clamp(y0,mobile?70:90,h-56)
         for(const prev of boxes){
           if(Math.abs(x-prev.x)<gap&&Math.abs(y-prev.y)<36)y=prev.y+38
         }
@@ -105,7 +102,7 @@ function Rig({mode,rig,labels,planes}:RigProps){
     <ambientLight intensity={.59} color="#fff1db"/>
     <hemisphereLight args={['#edfaff','#a4c9ff',1.12]}/>
     <directionalLight ref={light} target={focus} castShadow={mode!=='tunnel'}
-      shadow-mapSize-width={1536} shadow-mapSize-height={1536} shadow-bias={-.00012}
+      shadow-mapSize-width={1024} shadow-mapSize-height={1024} shadow-bias={-.00012}
       shadow-normalBias={.028} shadow-camera-left={-radius} shadow-camera-right={radius}
       shadow-camera-bottom={-radius} shadow-camera-top={radius} shadow-camera-far={170}
       intensity={2.32} color="#fff4db"/>
@@ -175,7 +172,7 @@ export function World(props:SceneProps & {onLesson?:(id:ExhibitId)=>void;live?:{
       if(e.target instanceof HTMLCanvasElement)e.target.setPointerCapture(e.pointerId)
     }} onPointerMove={mode==='academy'?undefined:move} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}>
       <Canvas key={mode==='academy'?'academy':'world'} orthographic={mode!=='academy'}
-        shadows="percentage"
+        shadows="basic"
         camera={mode==='academy'
           ?{fov:65,near:.05,far:80,position:[spawn.x,MAP.eye,spawn.z]}
           :{near:.1,far:480,position:[35,65,100]}} dpr={1}
