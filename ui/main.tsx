@@ -1,3 +1,4 @@
+import { Rocket } from '../rocket/Rocket'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { World } from '../scene/World'
@@ -11,13 +12,14 @@ import './style.css'
 import { LearningWorkshop } from './LearningWorkshop'
 import { readProgress } from './lessons'
 
-const pages = { base:'实验基地', workshop:'设计工坊', tunnel:'虚拟风洞', flight:'极限试飞', academy:'学习工坊' }
+const pages = { base:'实验基地', workshop:'设计工坊', tunnel:'虚拟风洞', flight:'极限试飞', academy:'学习工坊',rocket:'火箭工坊' }
 const symbols={
   base:'M3 8l9-5 9 5-9 5zM3 12l9 5 9-5M3 16l9 5 9-5',
   workshop:'M4 17l-1 4 4-1L20 7l-3-3zM14 7l3 3M4 4l5 5m6 6 5 5m-2-8 4 4-6 6-4-4M6 12l-4-4 6-6 4 4',
   tunnel:'M3 8h13a3 3 0 1 0-3-3M2 12h17a2.5 2.5 0 1 0-2.5-2.5M5 16h9a3 3 0 1 1-3 3',
   flight:'M2 15l8-5V4a2 2 0 0 1 4 0v6l8 5v2l-8-2v4l3 2v1l-5-1-5 1v-1l3-2v-4l-8 2z',
   academy:'M12 4 2 9l10 5 10-5zM6 12v5c0 2 12 2 12 0v-5M22 9v6',
+  rocket:'M8 16l-3-3 6-7Q15 2 22 2q0 7-4 11l-7 6zM6 16l-4 6 6-4M14 8l2 2M10 7H5l-3 5 4 1M17 14v5l-5 3-1-4',
   archive:'M3 4h18v5H3zM5 9v11h14V9M10 13h4',
   arrow:'M4 12h16m-6-6 6 6-6 6',
   reset:'M3 4v6h6M3 10a9 9 0 1 1 1 8',
@@ -88,7 +90,7 @@ function ReplayReadout({a,b,time}:{a:Flight;b?:Flight;time:number}){
   </div>
 }
 function App(){
-  const [mode,setMode]=useState<Mode>(()=>new URLSearchParams(location.search).get('module')==='academy'?'academy':'base')
+  const [mode,setMode]=useState<Mode>(()=>location.search==='?module=rocket'?'rocket':new URLSearchParams(location.search).get('module')==='academy'?'academy':'base')
   const [progress,setProgress]=useState(readProgress)
   const [task,setTask]=useState(1)
   const mission=missions[task-1]
@@ -209,7 +211,7 @@ function App(){
       <button className="archive" onClick={()=>setDialog('archive')}><Icon k="archive"/>飞行档案{archive.length>0&&<b>{archive.length}</b>}</button>
     </div></header>
     <main className="wrap">
-      {mode==='academy'?<LearningWorkshop {...{mode,mission,design,windSpeed:wind,primary,time,resetView:home,onNavigate:navigate,progress}}
+      {mode==='rocket'?<Rocket back={()=>navigate('base')}/>:mode==='academy'?<LearningWorkshop {...{mode,mission,design,windSpeed:wind,primary,time,resetView:home,onNavigate:navigate,progress}}
         onProgress={setProgress} onAsk={()=>setDialog('mentor')} onApply={(plane,speed)=>{
           resetAnswer()
           setDesign(constrain(plane,mission))

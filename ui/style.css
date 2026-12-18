@@ -235,3 +235,8 @@ form input { min-width: 0; flex: 1; border-radius: 8px; padding: 11px; border: 1
   .academy-tip { top: 58%; padding: 6px 10px }
   .academy-tip b { font-size: 12px }
 }
+
+.pin3 span{background:#e4532d}
+@media(max-width:1080px){nav button{padding-inline:6px}}
+@media(max-width:560px){nav .icon{display:none}nav button{font-size:12px;padding-inline:0}}
+@media(max-width:350px){nav button{font-size:11px}}
