@@ -2,18 +2,18 @@
 
 在一座 3D 像素机场里，调整飞机、观察失速，再用橙蓝两架飞机做对照试验。
 
-**队友从这里开始**　登录 GitHub，点 [Fork 到自己的账号](https://github.com/72621/AeroLab-Dev/fork)，只复制 `main` 即可。打开自己的副本开发，完成后向 `72621/AeroLab-Dev` 的 `main` 提交合并请求（PR）。无需向队长提供用户名或邮箱。
+**四位队员从这里开始**　受邀队员先用表中的 GitHub 账号[接受协作邀请](https://github.com/72621/AeroLab-Dev/invitations)。在原仓库切到自己的工作分支，向 `main` 提交合并请求（PR）。D 负责日常合并，A 负责最终验收和主讲。
 
 这里是公开开发仓库。12 月 20 日由队长在比赛仓库 `AeroLab` 提交验收后的版本，说明赛前复用内容和现场改动。
 
-**[四人分工与交付时间](./四人分工.md)**　·　[队长验收清单和 120 秒答辩稿](./docs/tasks/D-captain.md)　·　[双机效果图](./docs/comparison.png)
+**[四人分工与交付时间](./四人分工.md)**　·　[队长验收清单和 120 秒答辩稿](./docs/tasks/A-scene.md)　·　[双机效果图](./docs/comparison.png)
 
-| 负责人 | 个人任务卡 | 工作分支 | 目录 |
-|---|---|---|---|
-| A | [3D 场景与录屏](./docs/tasks/A-scene.md) | `feat/scene` | `scene/` |
-| B | [物理计算与关卡](./docs/tasks/B-physics.md) | `feat/physics` | `physics/` |
-| C | [AI 导师与工具调用](./docs/tasks/C-coach.md) | `feat/coach` | `coach/` |
-| D · 队长 | [页面、合并与主讲](./docs/tasks/D-captain.md) | `feat/ui` | `ui/`、`shared/` |
+| 角色 | GitHub 账号 | 个人任务卡 | 工作分支 | 主要目录 |
+|---|---|---|---|---|
+| A · 队长 | `72621` | [3D 场景、验收与主讲](./docs/tasks/A-scene.md) | `feat/scene` | `scene/` |
+| B | `yushengen` | [飞行物理与关卡](./docs/tasks/B-physics.md) | `feat/physics` | `physics/` |
+| C | `liliqqtu` | [AI 导师与实验复盘](./docs/tasks/C-coach.md) | `feat/coach` | `coach/` |
+| D | `kang5246413` | [前端、合并与部署](./docs/tasks/D-ui.md) | `feat/ui` | `ui/`、`shared/` |
 
 ![晴空岛上的设计工坊、虚拟风洞与跑道](./docs/base.png)
 
@@ -26,20 +26,27 @@
 
 ## 第一次参与开发
 
-用 Codex 的队友可以在自己的副本里发这句话，把 A 换成自己的角色。
+用 Codex 的队友可以打开项目后发送下面这段话，只替换方括号中的账号。
 
-> 我是 A。请先读 README 和我的个人任务卡，确认 origin 指向我的 Fork，upstream 指向 72621/AeroLab-Dev，再创建或切换到我的工作分支。帮我装依赖、启动本地预览并告诉我怎么打开第 2 关。先不要改功能或推送代码。
+> 我的 GitHub 账号是【填自己的账号】。请按 README 找到我的任务卡和工作分支。确认 origin 指向 72621/AeroLab-Dev，检查本地改动，安全切到我的现有分支。帮我装依赖、启动预览，告诉我怎么打开第 2 关和第一项任务。先不要修改功能或推送代码。
 
-建议安装 Git、Node.js 22.12 以上版本，使用支持 WebGL 2 的浏览器。在**自己账号下的副本**中点 **Code → HTTPS** 复制地址，替换下面 `git clone` 后的整个网址。以 A 为例，B、C 分别将 `feat/scene` 换成 `feat/physics`、`feat/coach`。
+手动操作时，建议安装 Git、Node.js 22.12 以上版本，使用支持 WebGL 2 的浏览器。首次在本机获取项目时执行以下两行。已有原仓库副本的队友直接进入项目目录。
 
 ```sh
-git clone https://github.com/YOUR-ACCOUNT/AeroLab-Dev.git
+git clone https://github.com/72621/AeroLab-Dev.git
 cd AeroLab-Dev
-git remote add upstream https://github.com/72621/AeroLab-Dev.git
-git switch -c feat/scene
 ```
 
-`origin` 是你的副本，`upstream` 是队长的原仓库。用 `git remote -v` 核对。已建好分支的队友直接执行 `git switch feat/scene` 回到自己的分支。队长在原仓库使用现有的 `feat/ui` 分支。
+四个分支已经建好。以 A 为例，其他人将 `feat/scene` 换成表中自己的分支。切换前先保存本地工作。
+
+```sh
+git remote -v
+git fetch origin
+git switch feat/scene
+git pull --ff-only
+```
+
+如果 `origin` 指向个人 Fork，可继续推送到自己的副本，再向原仓库的 `main` 提 PR。同步主线时用指向原仓库的 `upstream` 代替 `origin`。
 
 ## 在自己的电脑上看效果
 
@@ -65,15 +72,15 @@ git commit -m "调整风洞粒子的分离效果"
 git push -u origin feat/scene
 ```
 
-推送后打开 [新建合并请求](https://github.com/72621/AeroLab-Dev/compare)，选择 **compare across forks**。目标选 `72621/AeroLab-Dev` 的 `main`，来源选自己副本的工作分支。填写复现步骤和实测结果，再把 PR 链接发给队长。
+推送后打开 [新建合并请求](https://github.com/72621/AeroLab-Dev/compare)，目标选 `main`，来源选自己的工作分支。写下复现步骤和实测结果，把 PR 链接发给 D（`kang5246413`）。D 的界面改动由另一位队友复核。
 
 ## 同步队友已合并的改动
 
-A、B、C 先在自己的工作分支提交当前修改，再运行以下命令。队长在原仓库用 `origin` 代替 `upstream`。
+先在自己的工作分支提交当前修改，再运行以下命令。
 
 ```sh
-git fetch upstream
-git merge upstream/main
+git fetch origin
+git merge origin/main
 ```
 
 依赖锁文件有更新时再执行 `npm ci`。如果遇到合并冲突，和对应模块负责人一起确认要保留的改动。
@@ -89,7 +96,7 @@ npm test
 npm run build
 ```
 
-直接打开 `dist/index.html` 即可离线演示，也可以将这个单文件给队友。存档保存在当前浏览器中。离线版使用本地规则与仿真，不含任何模型密钥。原来的空投实验独立保存在 `examples/airmail.html`。
+D 将通过测试的提交号和 `dist/index.html` 交给 A。A 在演示机上打开这个文件，验收第 2 关并确认提交版本。存档保存在当前浏览器中。离线版使用本地规则与仿真，不含任何模型密钥。原来的空投实验独立保存在 `examples/airmail.html`。
 
 ## 导师接入和教学边界
 
