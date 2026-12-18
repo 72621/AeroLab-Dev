@@ -4,7 +4,7 @@ import { Canvas, useFrame } from '@react-three/fiber'
 import * as T from 'three'
 import type { Mode, SceneProps } from '../shared/types'
 import { criticalAngle } from '../physics/flight'
-import { Airstrip, Island, pins, WindTunnel, Workshop } from './Models'
+import { Airstrip, Island, pins, WindTunnel, Workshop, Academy } from './Models'
 import { wingSpan } from './blocks'
 import { flightFrame, flightView, poseAt } from './tracking'
 import type { Pose, View } from './tracking'
@@ -14,8 +14,15 @@ const home:Record<Mode,View>={
   base:{yaw:.29,pitch:.59,zoom:1},
   workshop:{yaw:.84,pitch:.54,zoom:1},
   tunnel:{yaw:.24,pitch:.132,zoom:1},
-  flight:{yaw:.32,pitch:.32,zoom:1}
+  flight:{yaw:.32,pitch:.32,zoom:1},
+  academy:{yaw:.62,pitch:.42,zoom:1}
 }
+// 基地全景：扩大到包含北侧大陆与南侧学习工坊后的岛屿范围。
+const baseYaw=.29, basePitch=.59, baseSize=86
+// 基地标签锚点：四个可点击建筑。学习工坊在南侧高地上。
+const pinAnchors=[
+  {x:-15,y:7,z:-9},{x:15,y:8,z:-9},{x:3,y:.5,z:8},{x:0,y:3.2,z:30.2}
+] as const
 
 type RigProps = {
   mode:Mode
@@ -28,18 +35,21 @@ function Rig({mode,rig,labels,planes}:RigProps){
   const pt=useMemo(()=>new T.Vector3(),[])
   const light=useRef<T.DirectionalLight>(null)
   const focus=useMemo(()=>new T.Object3D(),[])
-  const radius=mode==='base'?48:mode==='workshop'?16:39
+  const radius=mode==='base'?70:mode==='workshop'?16:mode==='academy'?22:39
   useFrame(({size,camera})=>{
     const {width:w,height:h}=size
     const view=mode==='flight'?flightView(planes,rig.current):rig.current
     const {yaw,pitch,zoom}=view
     target.set(0,2,0)
     let scale=Math.min(w/76,h/45)*zoom
-    if(mode==='workshop'){
-      target.set(0,1.16,0)
-      // 比较不同翼展时保持机位和比例一致。
-      scale=Math.min(w/18,Math.min(h,500)/12.8)*zoom
-      if(pitch>1.08)scale=Math.min(scale,(h-50)/16*zoom)
+    if(mode==='base'){
+      // 全景机位：压缩比例让扩建后的岛屿（北侧大陆、南侧学习工坊）整体入画。
+      target.set(0,-1,4)
+      scale=Math.max(.0001,Math.min(w/baseSize,h/48)*zoom)
+    }
+    if(mode==='academy'){
+      target.set(0,2.2,29.4)
+      scale=Math.min(w/22,Math.min(h,520)/13)*zoom
     }
     if(mode==='tunnel'){
       target.set(0,0,0)
@@ -61,16 +71,16 @@ function Rig({mode,rig,labels,planes}:RigProps){
     camera.updateMatrixWorld()
     if(mode==='base'){
       const boxes:{x:number;y:number}[]=[]
-      const mobile=w<540, gap=mobile?72:100
+      const mobile=w<540, gap=mobile?48:74
       pins.forEach((pin,i)=>{
         const el=labels.current[i]
         if(!el)return
-        pt.copy(pin.point).project(camera)
+        pt.set(pinAnchors[i].x,pinAnchors[i].y,pinAnchors[i].z).project(camera)
         const x0=(pt.x+1)*w/2, y0=(1-pt.y)*h/2
         const x=T.MathUtils.clamp(x0,gap/2,w-gap/2)
-        let y=T.MathUtils.clamp(y0,i===2?55:mobile?75:94,h-(i===2?97:56))
+        let y=T.MathUtils.clamp(y0,i===3?h-86:mobile?70:90,h-56)
         for(const prev of boxes){
-          if(Math.abs(x-prev.x)<gap&&Math.abs(y-prev.y)<43)y=prev.y+(i===2?44:47)
+          if(Math.abs(x-prev.x)<gap&&Math.abs(y-prev.y)<36)y=prev.y+38
         }
         el.style.visibility=x0<0||x0>w||y0<0||y0>h||y>h-40?'hidden':'visible'
         el.style.left=x+'px'
@@ -160,11 +170,15 @@ export function World(props:SceneProps) {
         {mode==='workshop'&&<Workshop {...props}/>}
         {mode==='tunnel'&&<WindTunnel {...props}/>}
         {mode==='flight'&&<Airstrip obstacle={props.mission.obstacle} planes={planes}/>}
+        {mode==='academy'&&<Academy {...props}/>}
       </Canvas>
     </div>:<div className="unsupported">当前浏览器未启用 WebGL 2。仍可用参数面板和数据曲线完成实验。</div>}
     {mode==='base' && supported && pins.map((p,i)=>
       <button className={'pin pin'+i} key={p.mode} ref={v=>{labels.current[i]=v}}
         onClick={()=>onNavigate(p.mode)}><span/>{p.name}</button>)}
+    {supported&&mode==='academy'&&<div className="flow-label academy-label">
+      <b aria-hidden="true">▶</b> 学习工坊 · 失速与改装原理
+    </div>}
     {supported&&mode==='workshop'&&<button className="span-label" onClick={()=>{
       if(rig.current.pitch>1.4)reset()
       else rig.current={yaw:Math.PI/2,pitch:1.568,zoom:1}
