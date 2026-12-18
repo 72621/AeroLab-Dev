@@ -222,13 +222,16 @@ form input { min-width: 0; flex: 1; border-radius: 8px; padding: 11px; border: 1
   .hud>i { display: none }
 }
 
-/* 学习工坊：失速曲线小图与课时卡片 */
-.lesson { background: #fff; border: 1px solid #dbe6ea; border-radius: 10px; padding: 12px 14px; margin: 4px 0 14px }
-.lesson h2 { font-size: 14px; margin: 0 0 6px; color: var(--ink) }
-.lesson p { margin: 0 0 8px; font-size: 13px; color: var(--muted); line-height: 1.6 }
-.curve { display: flex; align-items: flex-end; gap: 4px; height: 58px; padding: 2px 2px 0; border-bottom: 2px solid #b9ccd4; margin: 4px 0 8px }
-.curve i { flex: 1; display: block; background: #7cc4de; border-radius: 3px 3px 0 0; min-height: 4px }
-.curve i.stall { background: #e8905a }
-.curve i.on { background: #1c83b1; box-shadow: 0 0 0 2px #fff inset }
-.curve i.on.stall { background: #d24d2a }
-@media(max-width:390px) { .curve { gap: 2px } }
+/* 学习工坊展厅：准星、命中提示与第一人称操作提示 */
+.academy-view { position: absolute; inset: 0; pointer-events: none; z-index: 2 }
+.academy-crosshair { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; border: 2px solid #ffffffcc; box-shadow: 0 0 0 2px #0f355080 }
+.academy-crosshair::after { content: ''; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: #fff }
+.academy-tip { pointer-events: auto; position: absolute; left: 50%; top: 62%; translate: -50% 0; background: #0f3550e6; color: #eaf6ff; padding: 8px 14px; border-radius: 10px; text-align: center; border: 1px solid #5fb8d6 }
+.academy-tip b { display: block; font-size: 14px }
+.academy-tip small { display: block; font-size: 11px; color: #a9d6e8; margin-top: 2px }
+.world.academy .academy-label { top: 10px; left: 10px; right: auto }
+@media(max-width:540px) {
+  .academy-crosshair { width: 14px; height: 14px; margin: -7px 0 0 -7px }
+  .academy-tip { top: 58%; padding: 6px 10px }
+  .academy-tip b { font-size: 12px }
+}
