@@ -2,19 +2,20 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { World } from '../scene/World'
 import { atTime, constrain, criticalAngle, keys, missions, ranges, simulate, totalMass, tunnel } from '../physics/flight'
-import { ask, changes, diagnose, suggest } from '../coach/mentor'
+import { ask, changes, diagnose, historyLimit, suggest } from '../coach/mentor'
 import type { Answer } from '../coach/mentor'
 import type { Design, Flight, Mode, Sample } from '../shared/types'
 import { Chart } from './Chart'
 import gull from './gull.svg'
 import './style.css'
 
-const pages = { base:'实验基地', workshop:'设计工坊', tunnel:'虚拟风洞', flight:'极限试飞' }
+const pages = { base:'实验基地', workshop:'设计工坊', tunnel:'虚拟风洞', flight:'极限试飞', academy:'学习工坊' }
 const symbols={
   base:'M3 8l9-5 9 5-9 5zM3 12l9 5 9-5M3 16l9 5 9-5',
   workshop:'M4 17l-1 4 4-1L20 7l-3-3zM14 7l3 3M4 4l5 5m6 6 5 5m-2-8 4 4-6 6-4-4M6 12l-4-4 6-6 4 4',
   tunnel:'M3 8h13a3 3 0 1 0-3-3M2 12h17a2.5 2.5 0 1 0-2.5-2.5M5 16h9a3 3 0 1 1-3 3',
   flight:'M2 15l8-5V4a2 2 0 0 1 4 0v6l8 5v2l-8-2v4l3 2v1l-5-1-5 1v-1l3-2v-4l-8 2z',
+  academy:'M12 4 2 9l10 5 10-5zM6 12v5c0 2 12 2 12 0v-5M22 9v6',
   archive:'M3 4h18v5H3zM5 9v11h14V9M10 13h4',
   arrow:'M4 12h16m-6-6 6 6-6 6',
   reset:'M3 4v6h6M3 10a9 9 0 1 1 1 8',
@@ -98,9 +99,13 @@ function App(){
   const [stored,setStored]=useState(canStore)
   const [enabled,setEnabled]=useState(false)
   const [dialog,setDialog]=useState<'archive'|'mentor'|null>(null)
-  const [answer,setAnswer]=useState<Answer>()
+  const [turns,setTurns]=useState<(Answer & {question:string})[]>([])
+  const answer=turns.at(-1)
+  const transcript=useRef<HTMLDivElement>(null)
+  const latest=useRef<HTMLDivElement>(null)
   const [question,setQuestion]=useState('')
-  const [busy,setBusy]=useState(false)
+  const [pending,setPending]=useState('')
+  const busy=!!pending
   const modal=useRef<HTMLDialogElement>(null)
   const request=useRef(0)
   const primary=useMemo(()=>simulate(design,mission),[design,mission])
@@ -113,7 +118,7 @@ function App(){
   const final=time>=duration
   const inFlight=mode==='flight'
   const modeName=pages[mode]
-  const heading=mode==='base'?mission.name:mode==='workshop'?'定制你的飞机':mode==='tunnel'?'气流与迎角':comparison?'双机对照':'试飞记录'
+  const heading=mode==='base'?mission.name:mode==='workshop'?'定制你的飞机':mode==='tunnel'?'气流与迎角':mode==='academy'?'学习工坊':comparison?'双机对照':'试飞记录'
   const failure=diagnose(primary,mission)
   useEffect(()=>{
     if(location.protocol!=='file:')fetch('/api/mentor').then(r=>r.json()).then(v=>setEnabled(!!v.enabled)).catch(()=>{})
@@ -122,6 +127,10 @@ function App(){
     if(dialog && !modal.current?.open)modal.current?.showModal()
     if(!dialog && modal.current?.open)modal.current?.close()
   },[dialog])
+  useEffect(()=>{
+    if(dialog==='mentor' && transcript.current && latest.current)
+      transcript.current.scrollTop=latest.current.offsetTop
+  },[dialog,turns,pending])
   useEffect(()=>{
     if(!play||dialog)return
     let last=performance.now(),id=0
@@ -137,7 +146,7 @@ function App(){
   useEffect(()=>{if(final)setPlay(false)},[final])
   function resetAnswer(){
     request.current++
-    setBusy(false);setAnswer(undefined);setQuestion('')
+    setPending('');setTurns([]);setQuestion('')
   }
   function clearTrial(){
     setCompare(undefined);setTime(0);setPlay(false);setHome(v=>v+1)
@@ -171,9 +180,12 @@ function App(){
   async function send(q:string){
     if(busy||!q.trim())return
     const token=++request.current
-    setQuestion(q);setBusy(true)
-    const result=await ask(q,primary,mission,enabled)
-    if(token===request.current){setAnswer(result);setBusy(false)}
+    setQuestion('');setPending(q)
+    const result=await ask(q,primary,mission,enabled,turns)
+    if(token===request.current){
+      setTurns([...turns,{question:q,...result}].slice(-historyLimit))
+      setPending('')
+    }
   }
   function range(k:keyof Design){
     const r=ranges[k]
@@ -183,7 +195,8 @@ function App(){
     '从蓝顶机库开始，给橙色飞机换一副机翼。跑道只有 200 米，看看它能不能飞起来。',
     '这架飞机推力充足，升力却很小。进风洞试试把迎角从 21° 慢慢调低。',
     '这次多了 500 kg 货物。先算算翼载荷，再想想如何给爬升留出距离。'
-  ][task-1]:mode==='tunnel'?(calibrated.stalled?'气流开始分离。注意迎角增大时，升力系数反而下降了。':'保持机翼面积和迎角不变，把风速加倍。观察升力会变成原来的几倍。'):
+  ][task-1]:mode==='academy'?
+    '学习工坊里是最重要的两课：迎角超过 '+criticalAngle+'° 会失速，升力系数先升后降；每次只改一个参数，才能看清它的影响。':mode==='tunnel'?(calibrated.stalled?'气流开始分离。注意迎角增大时，升力系数反而下降了。':'保持机翼面积和迎角不变，把风速加倍。观察升力会变成原来的几倍。'):
     inFlight&&comparison?'蓝机改动为'+changes(design,comparison.design)+'。两架飞机使用相同载荷和风速。':failure
   return <>
     <header><div className="wrap top">
@@ -217,7 +230,7 @@ function App(){
           <div className="heading"><h1>{heading}</h1>
             {(mode==='workshop'||mode==='tunnel')&&<button className="reset" onClick={()=>{resetAnswer();setDesign(mission.initial);setWind(30)}}><Icon k="reset"/>重置</button>}
           </div>
-          <p className="target">{mode==='tunnel'?'观察迎角改变时的升力与气流分离。':mission.target}</p>
+          <p className="target">{mode==='tunnel'?'观察迎角改变时的升力与气流分离。':mode==='academy'?'看懂失速，再回到工坊动手改一个参数。':mission.target}</p>
           {mode==='base'&&<>
             <div className="runway-icon" aria-hidden="true"><div/><Icon k="flight"/><div/></div>
             <div className="grid">
@@ -243,6 +256,15 @@ function App(){
             </div>
             <p className={calibrated.stalled?'warn tip':'good tip'}>{calibrated.stalled?'失速区':'附着流区'} · 本机型临界迎角 {criticalAngle}°</p>
             <button className="primary" onClick={()=>launch()}>用当前迎角试飞<Icon k="flight"/></button>
+          </>}
+          {mode==='academy'&&<>
+            <div className="grid">
+              <Readout label="失速阈值" value={criticalAngle+'°'}/><Readout label="当前迎角" value={design.alpha+'°'}/>
+              <Readout label="升力系数" value={calibrated.cl.toFixed(3)}/><Readout label="当前状态" value={calibrated.stalled?'失速':'附着流'}/>
+            </div>
+            <p className="tip">迎角超过 {criticalAngle}° 后气流分离，升力系数下降；每次只改一个参数，才能看清它的影响。</p>
+            <div className="buttons"><button className="secondary" onClick={()=>navigate('tunnel')}>进风洞验证</button>
+            <button className="primary" onClick={()=>navigate('workshop')}>回工坊改装<Icon k="arrow"/></button></div>
           </>}
           {inFlight&&<>
             <MetricTable a={primary} b={comparison}/>
@@ -281,14 +303,24 @@ function App(){
             <span>{missions[r.task-1].name} · {r.b?'双机':'单机'}<small>{r.at}　{r.b?(changes(r.a,r.b)?'改动：'+changes(r.a,r.b):'两架参数相同'):`机翼面积 ${r.a.area} m² · 迎角 ${r.a.alpha}° · 功率 ${r.a.power} kW`}</small></span>载入
           </button>)}
         </>:<>
-          <p className="target">{enabled?'发送问题会把问题和当前试飞参数交给已配置的模型。':'本地模式支持试飞分析、升力与失速问答，以及改装试算。'}</p>
-          <div className="prompts">{['分析这次试飞','为什么会失速？','把机翼面积改成 25 平方米','帮我优化设计'].map(q=>
+          <p className="target">{enabled
+            ? '提问时会向模型发送问题和最近 '+historyLimit+' 轮对话。复盘和改装时还会发送试飞参数。'
+            : '本地模式支持起飞、升力与失速问答，也能复盘和试算。'}</p>
+          <div className="prompts">{['飞机为什么能飞？','分析这次试飞','为什么会失速？','把机翼面积改成 25 平方米','帮我优化设计'].map(q=>
             <button key={q} disabled={busy} onClick={()=>send(q)}>{q}</button>
           )}</div>
-          <p className="answer" aria-live="polite">{busy?'正在试算…':answer?answer.source+' · '+answer.text:failure}</p>
+          <div className="conversation" ref={transcript} role="log" aria-label="导师对话">
+            {!answer&&!busy&&<p>想了解飞行原理，还是一起看看这次试飞？</p>}
+            {turns.map((turn,i)=><div key={i} ref={!busy&&i===turns.length-1?latest:null}>
+              <p className="asked">{turn.question}</p>
+              <p className={i===turns.length-1?'answer':'earlier'}>{turn.source} · {turn.text}</p>
+            </div>)}
+            {busy&&<div ref={latest}><p className="asked">{pending}</p><p>小鸥正在思考…</p></div>}
+          </div>
+          {answer&&<button className="clear-chat" onClick={resetAnswer}>清空对话</button>}
           {answer?.proposal&&!busy&&<button className="contrast" onClick={()=>launch(answer.proposal)}>与当前方案同屏试飞</button>}
           <form onSubmit={e=>{e.preventDefault();send(question)}}>
-            <input aria-label="问题" maxLength={400} value={question} onChange={e=>setQuestion(e.target.value)} placeholder="例如，把迎角调到 12 度"/>
+            <input aria-label="问题" maxLength={400} value={question} onChange={e=>setQuestion(e.target.value)} placeholder={answer?"继续追问…":"例如，飞机是怎么起飞的？"}/>
             <button className="primary" disabled={busy||!question.trim()}>发送</button>
           </form>
         </>}

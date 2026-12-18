@@ -154,7 +154,10 @@ dialog::backdrop { background: #0b294c77; backdrop-filter: blur(3px) }
 .history small { display: block; font-size: 12px; color: var(--muted); font-weight: 500 }
 .prompts { display: flex; flex-wrap: wrap; gap: 7px }
 .prompts button { background: #e8f2f4; border: 1px solid #bfd4dd }
-.answer { background: #fff; padding: 15px; border-radius: 8px; overflow-wrap: anywhere }
+.conversation { position: relative; max-height: min(40vh, 360px); overflow-y: auto; overflow-wrap: anywhere; margin: 12px 0; line-height: 1.65 }
+.conversation .asked { margin: 0 0 8px auto; padding: 7px 12px; width: fit-content; max-width: 90%; background: #e3f2fa; border-radius: 12px 12px 2px 12px }
+.conversation .answer, .conversation .earlier { margin: 0 0 14px; background: #fff; padding: 12px 15px; border-radius: 2px 12px 12px; white-space: pre-wrap }
+.clear-chat { display: block; margin: 0 0 8px auto; color: var(--muted); font-size: 13px; background: transparent }
 form { margin: 18px 0 4px; gap: 9px }
 form input { min-width: 0; flex: 1; border-radius: 8px; padding: 11px; border: 1px solid #83a2af; font-size: 16px }
 @media(max-width:1100px){

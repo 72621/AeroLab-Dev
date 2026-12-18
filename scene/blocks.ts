@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { runway as finishX } from '../physics/flight'
 
 // 同一批方块共用一次 GPU 绘制。坐标从块的底面中心开始。
 export function blocks(make:(b:Box)=>void) {
@@ -14,6 +15,7 @@ export function blocks(make:(b:Box)=>void) {
   const mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial({flatShading:true}),cells.length)
   cells.forEach((v,i)=>{mesh.setMatrixAt(i,v.m);mesh.setColorAt(i,v.c)})
   mesh.computeBoundingSphere()
+  mesh.castShadow = mesh.receiveShadow = true
   return mesh
 }
 export type Box=(x:number,y:number,z:number,w:number,h:number,d:number,color:string,rz?:number,rx?:number,ry?:number)=>void
@@ -22,34 +24,72 @@ function random(seed:number) {
 }
 const white='#fff9db', dark='#234358', red='#ed523c', glass='#409bc1', yellow='#ffc53c'
 
-export function makePlane(area:number, color:string) {
+// 等效矩形翼，固定展弦比。翼端、工坊标尺和风洞使用同一个几何尺寸。
+export const wingSpan = (area:number) => Math.sqrt(area * 6.8)
+export const wingX = .54
+export const axleY = 1.43
+export const deckY = .24
+export const propX = 3.62
+export const propRadius = 1.25
+
+export function makePlane(area:number, color:string, incidence=0) {
+  const span = wingSpan(area), chord = area/span
+  const rubber = '#172638', shell = '#fff4d9', frame = '#123346'
   return blocks(b=>{
-    const span=Math.sqrt(area*6.8)
-    b(.1,.81,0,5.95,1.05,1.34,color)
-    b(.9,.64,0,4.2,.25,1.17,white)
-    b(-2.97,1.12,0,2.55,.72,.86,color)
-    b(-3.82,1.64,0,1.2,1.17,.34,color)
-    b(-4.05,2.79,0,.75,.26,.34,white)
-    b(-3.5,1.39,0,1.36,.19,3.82,color)
-    b(2.85,.94,0,1.01,.95,1.39,color)
-    b(3.35,1.04,0,.3,.76,.92,dark)
-    b(3.78,1.24,0,.4,.38,.38,color)
-    b(2.6,.79,0,.28,1.11,1.42,white)
-    b(.36,1.86,0,2.2,.77,1.16,dark)
-    b(.36,2.63,0,1.88,.14,1.25,color)
-    b(1.48,1.98,0,.07,.52,1.07,glass)
-    b(.6,1.32,0,1.86,.16,span,color)
-    for(const k of [-1,1]){
-      b(.6,1.305,k*(span/2-.81),1.89,.2,.46,white)
-      b(.53,1.33,k*(span/2-.15),1.52,.16,.5,color)
-      b(.3,2.04,k*.58,1.8,.47,.04,glass)
-      b(.38,1.93,k*.62,.1,.67,.065,dark)
-      b(-1.85,1.36,k*.68,.85,.26,.04,white)
-      b(.85,.27,k*.85,.16,.74,.16,dark)
-      b(.85,0,k*.87,.54,.54,.29,'#1d2e3a')
-      b(.85,.15,k*1.03,.23,.23,.09,'#c9d8d9')
+    // +X 是机头。机身与机轮始终共用 y=0 的接地面，工坊只转动机翼。
+    b(-.18,.87,0,5.84,1.02,1.32,color)
+    b(.32,.72,0,4.82,.24,1.16,shell)
+    b(-2.71,1.12,0,2.52,.7,.84,color)
+    b(-3.67,1.35,0,1.42,.51,.55,color)
+    b(-3.78,1.78,0,1.35,.58,.29,color)
+    b(-3.96,2.36,0,1.01,.53,.3,color)
+    b(-4.08,2.89,0,.78,.22,.31,shell)
+    b(-4.29,1.89,0,.3,.96,.33,frame)
+    b(-3.57,1.61,0,1.29,.16,3.9,color)
+    b(-3.77,1.57,0,.46,.08,3.75,frame)
+    // 发动机整流罩、散热口、螺旋桨轮毂
+    b(2.92,.88,0,.93,1.12,1.42,color)
+    b(2.58,.86,0,.19,1.16,1.45,shell)
+    b(3.35,1.01,0,.36,.84,1.06,frame)
+    b(propX,axleY-.22,0,.41,.44,.44,color)
+    b(propX+.25,axleY-.14,0,.14,.28,.28,shell)
+    // 玻璃座舱和窗框
+    b(.39,1.89,0,2.18,.79,1.21,frame)
+    b(.42,2.66,0,1.96,.12,1.29,shell)
+    b(.41,2.78,0,1.67,.09,1.08,color)
+    b(1.51,2.01,0,.13,.58,1.06,'#4ac4df',.18)
+    b(1.55,1.86,0,.35,.18,1.24,frame)
+    b(-.97,1.85,0,.39,.46,1.08,color)
+    b(-1.43,1.88,0,.07,.66,.07,frame)
+    for (const k of [-1,1]) {
+      b(.4,2,k*.615,1.93,.53,.05,'#3194b1')
+      b(.39,2.41,k*.642,1.95,.12,.02,'#99f4fa')
+      b(.45,1.95,k*.66,.11,.64,.06,frame)
+      b(-1.86,1.36,k*.67,1.33,.21,.04,shell)
+      b(-2.45,1.25,k*.69,.18,.45,.05,shell)
+      b(-3.56,1.595,k*1.67,1.32,.2,.26,shell)
+      b(-3.73,2.02,k*.16,.38,.23,.03,shell)
+      for (let i=0;i<3;i++) b(2.07+i*.13,1.66,k*.67,.069,.22,.06,frame)
+      // 翼面各部件都绕翼弦中心旋转。翼尖的两个色块也在真实翼展以内。
+      const panel=(x:number,y:number,z:number,w:number,h:number,d:number,c:string)=>{
+        const a = incidence * Math.PI/180
+        b(wingX+x*Math.cos(a)-y*Math.sin(a),axleY+x*Math.sin(a)+y*Math.cos(a)-h/2,k*z,w,h,d,c,a)
+      }
+      const tip = span/2
+      panel(0,0,tip/2,chord,.18,tip,color)
+      panel(.12*chord,.095,tip/2,chord*.48,.052,tip-.12,color)
+      panel(-.36*chord,.098,tip*.54,chord*.029,.025,tip*.73,'#9b573e')
+      panel(0,0,tip-.88,chord+.012,.26,.43,shell)
+      panel(0,0,tip-1.31,chord+.012,.26,.12,shell)
+      panel(0,0,tip-.14,chord+.01,.26,.28,frame)
+      panel(chord*.31,.14,tip-.10,.28,.1,.18,k>0?'#59f7a4':'#ff5646')
+      b(.89,.26,k*.88,.15,.73,.15,frame,0,-k*.24)
+      b(.88,0,k*1.01,.56,.56,.32,rubber)
+      b(.88,.14,k*1.18,.28,.28,.07,'#b5d3d8')
+      b(.88,.208,k*1.22,.14,.14,.04,frame)
     }
-    b(-2.72,.15,0,.12,1,.14,dark); b(-2.72,0,0,.35,.35,.22,dark)
+    b(-2.72,.16,0,.15,1.02,.17,frame)
+    b(-2.72,0,0,.37,.37,.24,rubber)
   })
 }
 
@@ -63,13 +103,13 @@ function pine(b:Box,x:number,z:number,k:number) {
 }
 function runway(b:Box,z:number,length:number,w:number) {
   b(0,.04,z,length+1,.09,w+.9,'#a5aa9f')
-  b(0,.14,z,length,.06,w,'#536376')
+  b(0,.13,z,length,.108,w,'#485d74')
   for(const k of [-1,1]){
-    b(0,.2,z+k*(w/2-.35),length-.8,.021,.12,white)
-    for(let i=-3;i<=3;i++)b(k*(length/2-2),.21,z+i*w*.109,2.3,.021,.41,white)
+    b(0,.238,z+k*(w/2-.35),length-.8,.01,.12,white)
+    for(let i=-3;i<=3;i++)b(k*(length/2-2),.238,z+i*w*.109,2.3,.01,.41,white)
     for(let i=0;i<length/4;i++)b(-length/2+.6+4*i,.21,z+k*(w/2+.22),.3,.17,.22,yellow)
   }
-  for(let i=-length/2+5;i<length/2-4;i+=4)b(i,.2,z,2,.04,.16,white)
+  for(let i=-length/2+5;i<length/2-4;i+=4)b(i,.238,z,2,.01,.16,white)
 }
 
 export function makeIsland() {
@@ -176,6 +216,72 @@ export function makeIsland() {
     b(7,-1.4,24,5.26,.88,2.48,red);b(7,-.52,24,6.32,.4,3.03,white)
     b(6.68,-.12,24,2.7,1.13,2,glass);b(6.68,1.01,24,2.98,.22,2.28,white)
     b(7.6,1.23,24,.13,1.25,.13,dark)
+    // 扩建区：大陆边缘、岛屿之间的陆桥与学习工坊所在的南侧高地
+    // 北侧大陆（基地正后方）
+    for(let i=0;i<5;i++)b(0,-.30,-33.5-i*2.3,96,.44,2.32,['#8ccf57','#95d05a','#92cc51'][i%3])
+    for(let i=0;i<4;i++)b(0,-.30,-46-i*2.3,74-i*7,.44,2.32,['#95d05a','#8ccf57','#92cc51'][i%3])
+    // 东西两翼大陆
+    b(-52,-.30,-8,18,.44,34,'#92cc51');b(-52,-.30,-30,18,.44,10,'#8ccf57')
+    b(52,-.30,-8,18,.44,34,'#92cc51');b(52,-.30,-30,18,.44,10,'#8ccf57')
+    // 岛与岛之间的陆桥
+    b(-22,.005,-5,7,.03,4,'#bdc2b4');b(-30,.005,-5,10,.03,4,'#bdc2b4')
+    b(16,.005,-5,6,.03,4,'#bdc2b4');b(23,.005,-5,8,.03,4,'#bdc2b4')
+    // 南侧学习工坊高地
+    b(0,-.30,30.5,15,.44,4,'#92cc51');b(0,-.30,32.5,11,.44,2,'#95d05a')
+    // 岛外的礁石与浮标，让扩大的海面有参照物
+    for(const [x,z,s] of [[-58,-24,1.4],[58,20,1.2],[-46,26,1],[48,-40,1.6],[-20,-58,1.2],[34,-56,.9],[60,-14,1.1]]){
+      b(x,-1.45,z,3.2*s,1*s,2.6*s,'#7f9298')
+      b(x,-.45,z,1.6*s,.7*s,1.4*s,'#9fb3ac')
+    }
+    for(const [x,z] of [[-30,16],[30,16],[-30,-16],[30,-16],[-40,0],[40,0],[0,20],[0,-20]]){
+      b(x,-1.5,z,.7,1.3,.7,red);b(x,-.2,z,.9,.34,.9,white)
+    }
+  })
+}
+
+// 南侧岛上的学习工坊：阶梯课堂 + 露天讲堂。与设计工坊分开，只作教学展示。
+export function makeAcademy(){
+  const walls='#efe2c0', roof='#3f7fa8', trim='#e8a23c', glass='#5fb8d6', board='#1e4a3a'
+  return blocks(b=>{
+    // 主楼基座与外墙
+    b(0,0,30.2,10.4,.34,5.4,'#8d9aa0')
+    b(0,.34,30.2,9,.3,4.6,'#c9c2a8')
+    b(0,.64,32.1,8.6,3.2,.3,walls)
+    for(const k of [-1,1])b(k*4.35,.64,30.2,.3,3.2,4.6,walls)
+    // 正面三间教室的开窗与门
+    for(const x of [-2.6,0,2.6]){
+      b(x,.9,30.02,1.7,1.5,.1,glass)
+      b(x,2.38,30.04,1.9,.16,.12,trim)
+      b(x,.64,30.0,1.5,1.1,.12,'#3d5a6c')
+      b(x,1.74,30.06,1.5,.1,.12,trim)
+    }
+    // 双坡蓝色屋顶与屋脊
+    for(let i=0;i<7;i++){
+      const w=9.2-i*1.2
+      b(0,3.84+i*.36,30.2,w,.36,5.0-i*.62,i%2?roof:'#4a8db6')
+    }
+    b(0,6.3,30.2,.5,.34,6.2,trim)
+    // 山墙与门楣招牌
+    b(0,3.9,29.9,1.9,.62,.22,trim)
+    b(0,4.56,29.9,1.5,.3,.16,'#fff9db')
+    // 露天讲堂：半圆台阶、讲台与黑板
+    for(let i=0;i<4;i++){
+      const r=3.2+i*.95
+      for(let j=0;j<9;j++){
+        const a=Math.PI*(.12+.76*j/8)
+        b(Math.sin(a)*r,.34+i*.3,27.6+Math.cos(a)*r*1.05,1.25,.3,.9,i%2?'#d8d2bb':'#c5bfa8',a)
+      }
+    }
+    b(0,.34,26.6,5.2,.44,1.5,'#b7ad92')
+    b(0,.78,26.9,4.4,1.9,.24,board)
+    b(0,2.7,26.9,4.6,.18,.26,trim)
+    for(const k of [-1,1])b(k*2.1,.78,26.9,.16,2.1,.3,trim)
+    // 黑板上的粉笔刻度线
+    for(let i=0;i<4;i++)b(-1.5+i*1.0,1.6+((i%2)*.35),26.76,.6,.07,.03,'#e8f3ea')
+    // 旗杆与风向标
+    b(5.9,0,31.5,.24,6.4,.24,'#fff9db')
+    b(5.9,6.4,31.9,.5,.36,1.2,red)
+    b(5.9,6.9,32.3,.22,.22,.9,trim)
   })
 }
 
@@ -190,23 +296,67 @@ export function makeWater(){
   })
 }
 
+export const laneOffset = 8.5
+export const postOffset = (dual:boolean) => (dual ? laneOffset : 0) + 14
+// 终点线保持在 finishX；标杆组向后让出机头余量（propX≈3.62）。
+// 失败飞机停在终点线时机头约伸出 3.6，标杆放在 +6 处避免穿过机身。
+// 仅调整绘制位置，判定仍以 finishX 处的高度为准，不改物理数据。
+export const gateX = finishX + 6
+
 export function makeRunway(obstacle:number,compare:boolean) {
   const rand=random(547)
   return blocks(b=>{
-    b(96,-1.2,0,278,1.2,86,'#88ce5e')
-    for(let i=0;i<450;i++){
-      const x=rand()*275-40,z=rand()*84-42
-      b(x,0,z,rand()*4+.5,.03,rand()*2+.2,rand()>.5?'#77bf55':'#a9da66')
+    // 两条跑道在同一物理坐标系内。将标杆放在最大翼展以外，留出中间通道。
+    const midway=finishX/2, length=finishX+170
+    b(midway,-1.65,0,length,1.65,90,'#8ac962')
+    b(midway,-1.96,0,length+1,1,94,'#ffe4a6')
+    b(midway,-2.06,0,length+3,.2,97,'#cbffff')
+    b(midway,-2.16,0,length+6,.24,103,'#42d7ce')
+    b(midway,-2.60,0,length+85,.32,250,'#27adcd')
+    for(let i=0;i<660;i++){
+      const x=rand()*length-85,z=rand()*86-43
+      b(x,.002,z,rand()*5+.5,.024,rand()*2+.2,rand()>.5?'#71bc57':'#aada69')
     }
-    for(let i=0;i<34;i++)pine(b,rand()*263-34,-22-rand()*15,.57+rand()*1.55)
-    for(const z of compare?[-8,8]:[0]){
-      const local:Box=(x,y,d,w,h,l,c)=>b(x+100,y,d,w,h,l,c)
-      runway(local,z,210,12)
-      for(let i=0;i<5;i++){
-        b(i*50,0,z-6.4,.3,2.2,.3,white)
-        b(i*50,2.18,z-6.4,.45,.58,.5,red)
+    for(let i=0;i<67;i++){
+      const x=rand()*length-85
+      if(Math.abs(x-finishX)>6)pine(b,x,-24-rand()*18,.7+rand()*.9)
+    }
+    // 岸外浪花和远处的云层，让爬升后的飞机轮廓以天空为背景。
+    for(let i=0;i<550;i++){
+      b(rand()*length-85,-2.27,-53-rand()*60,.8+rand()*5,.08,rand()*.56+.1,'#c7fcfa')
+    }
+    for(let i=0;i<14;i++){
+      const x=i*32-80, z=-106-rand()*14, y=2+rand()*9
+      b(x,y,z,16,1.4,6,'#fffcef')
+      b(x-2,y+1,z,8,2,5,'#fdfcf6')
+      b(x-3,y+2,z,4,2,5,'#fffef2')
+    }
+    for(let i=0;i<6;i++){
+      const x=10+i*42, z=-31-(i%2)*5
+      b(x,0,z,11,3,7,'#ffecb5')
+      b(x,3,z,11.7,.59,7.8,i%2?'#297ca4':'#e86d3d')
+      b(x,3.59,z,9.9,.47,6,i%2?'#51aed0':'#ff9955')
+      for(let j=-2;j<=2;j++)b(x+2*j,.94,z+3.55,1.4,1.54,.14,dark)
+    }
+    for(const z of compare?[-laneOffset,laneOffset]:[0]){
+      const local:Box=(x,y,d,w,h,l,c)=>b(x+midway,y,d,w,h,l,c)
+      runway(local,z,finishX+14,14)
+      for(let i=0;i<=finishX;i+=10){
+        for(const side of [-1,1]){
+          b(i,.25,z+side*5.95,.22,.018,i%50===0?1.2:.48,i%50===0?yellow:white)
+          if(i%50===0) b(i,.25,z+side*4.35,1.4,.02,.58,white)
+        }
       }
-      if(obstacle>0)for(let j=0;j<12;j++)b(200,.2,z-5.5+j,.84,obstacle,1,j%2?white:red)
+      // 地面光带标明终点，零高度的任务不绘制空中标杆。
+      for(let j=-7;j<=7;j++)b(finishX,.252,z+j*.84,.36,.025,.83,j%2?white:yellow)
+    }
+    const edge=postOffset(compare)
+    for (const side of [-1,1]) {
+      const z=edge*side
+      b(gateX,0,z,.84,.28,.84,dark)
+      const n=Math.ceil(obstacle*2)
+      for(let j=0;j<n;j++)b(gateX,deckY+j*obstacle/n,z,.34,obstacle/n,.34,j%2?white:red)
+      b(gateX,deckY+obstacle,z,.5,.16,.5,yellow)
     }
   })
 }
