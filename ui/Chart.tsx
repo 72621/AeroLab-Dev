@@ -26,7 +26,7 @@ export function Chart({a,b,time}:{a:Flight;b?:Flight;time:number}) {
       tooltip:{trigger:'axis',confine:true},
       xAxis:{type:'value',min:0,max:duration,splitNumber:5,axisLabel:{formatter:(v:number)=>+v.toFixed(1)+'s',hideOverlap:true}},
       yAxis:{type:'value',min:0,splitNumber:3,axisLabel:{hideOverlap:true},splitLine:{lineStyle:{color:'#dde8ec'}}},
-      series:[data(a,'#e66522','原始方案'),...(b?[data(b,'#1671cc','对照方案')]:[])]
+      series:[data(a,'#e66522','橙机·原始'),...(b?[data(b,'#1671cc','蓝机·对照')]:[])]
     })
     const observer=new ResizeObserver(()=>graph.resize())
     observer.observe(root.current!)
@@ -36,6 +36,10 @@ export function Chart({a,b,time}:{a:Flight;b?:Flight;time:number}) {
     <div className="chart-menu">
       <h3>试飞曲线 <small>/ {unit}</small></h3>
       <div>{fields.map(([key,label])=><button key={key} aria-pressed={field===key} onClick={()=>setField(key)}>{label}</button>)}</div>
+    </div>
+    <div className="chart-legend" aria-label="曲线图例">
+      <span><i className="dot"/>橙机·原始</span>
+      {b&&<span><i className="dot blue"/>蓝机·对照</span>}
     </div>
     <div className="plot"><div ref={root} className="graph"/><div className="track"><i style={{left:(100*time/duration)+'%'}}/></div></div>
   </section>
