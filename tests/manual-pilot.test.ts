@@ -1,0 +1,89 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { missions, criticalAngle, runway, tunnel } from '../physics/flight'
+import { createManualFlight, type ManualInput } from '../physics/manual'
+
+const m1 = missions[0]!
+const m2 = missions[1]!
+
+test('手动试飞：初始状态（迎角=设定值，贴地待命）', () => {
+  const f = createManualFlight({ area: 19, mass: 920, power: 175, alpha: 12 }, m1)
+  assert.equal(f.state.t, 0)
+  assert.equal(f.state.x, 0)
+  assert.equal(f.state.height, 0)
+  assert.equal(f.state.alpha, 12)
+  assert.equal(f.state.airborne, false)
+  assert.equal(f.state.exceeded, false)
+  assert.equal(f.state.liftoff, null)
+  assert.equal(f.state.stalled, false)
+})
+
+test('手动试飞：不操作时迎角保持不变', () => {
+  const f = createManualFlight({ area: 19, mass: 920, power: 175, alpha: 13 }, m1)
+  f.step(2, { pitch: 0 })
+  assert.ok(Math.abs(f.state.alpha - 13) < 1e-9)
+})
+
+test('手动试飞：失速警报区（13°，未失速但临近）', () => {
+  const f = createManualFlight({ area: 19, mass: 920, power: 175, alpha: 13 }, m1)
+  assert.equal(f.state.stalled, false)
+  assert.equal(f.state.stallWarning, true)
+})
+
+test('手动试飞：拉杆越过 14° 进入失速，升力系数骤降', () => {
+  const f = createManualFlight({ area: 19, mass: 920, power: 175, alpha: 12 }, m2)
+  f.step(1, { pitch: 1 }) // 25°/s，1 秒后应远超 14°
+  assert.ok(f.state.stalled, '应进入失速')
+  assert.ok(f.state.alpha > criticalAngle)
+  const peak = tunnel({ area: 19, mass: 920, power: 175, alpha: criticalAngle }, f.state.airspeed)
+  assert.ok(f.state.cl < peak.cl, '失速后 CL 低于临界角峰值')
+})
+
+test('手动试飞：推杆把失速工况拉回来（第 2 关 21° 开局）', () => {
+  const f = createManualFlight({ area: 19, mass: 920, power: 175, alpha: 21 }, m2)
+  assert.equal(f.state.stalled, true)
+  f.step(0.5, { pitch: -1 }) // 21 - 25×0.5 = 8.5°
+  assert.equal(f.state.stalled, false)
+  assert.ok(f.state.alpha < criticalAngle)
+})
+
+test('手动试飞：强配置保持迎角即可在跑道内离地', () => {
+  const f = createManualFlight({ area: 26, mass: 700, power: 210, alpha: 8 }, m1)
+  for (let i = 0; i < 600; i++) f.step(1 / 30, { pitch: 0 }) // 20 秒
+  assert.equal(f.state.airborne, true)
+  assert.ok(f.state.liftoff !== null)
+  assert.ok(f.state.liftoff! < runway)
+  assert.ok(f.state.height > 0)
+})
+
+test('手动试飞：弱配置 200 米内拉不起来 → exceeded，之后不再拉起', () => {
+  const f = createManualFlight({ area: 10, mass: 1200, power: 90, alpha: 6 }, m1)
+  for (let i = 0; i < 1200; i++) f.step(1 / 30, { pitch: 0 }) // 40 秒
+  assert.equal(f.state.exceeded, true)
+  assert.equal(f.state.airborne, false)
+  assert.ok(Math.abs(f.state.x - runway) < 1e-3)
+})
+
+test('手动试飞：大 dt 与反复拉推不产生非法数值', () => {
+  const f = createManualFlight({ area: 18, mass: 920, power: 160, alpha: 9 }, m1)
+  const inputs: ManualInput['pitch'][] = [1, 1, -1, 1, 0, -1, -1, 1, 0, 1, -1]
+  for (let i = 0; i < 40; i++) {
+    f.step(0.5, { pitch: inputs[i % inputs.length]! })
+    const s = f.state
+    assert.ok(Number.isFinite(s.t) && Number.isFinite(s.x) && Number.isFinite(s.height) && Number.isFinite(s.vx))
+    assert.ok(Number.isFinite(s.lift) && Number.isFinite(s.cl))
+    assert.ok(s.alpha >= 0 && s.alpha <= 30)
+    assert.ok(s.vx >= 0)
+    assert.ok(s.x >= 0 && s.x <= runway + 1e-9)
+    assert.ok(s.height >= 0)
+  }
+})
+
+test('手动试飞：能耗与空速遥测正确', () => {
+  const f = createManualFlight({ area: 19, mass: 920, power: 175, alpha: 12 }, m1)
+  f.step(3, { pitch: 0 })
+  assert.ok(Math.abs(f.state.energy - 175 * f.state.t) < 1e-6)
+  const air = Math.hypot(f.state.vx + m1.headwind, f.state.vy)
+  assert.ok(Math.abs(f.state.airspeed - air) < 1e-6)
+  assert.ok(Math.abs(f.state.thrust - .8 * 175 * 1000 / Math.max(18, f.state.airspeed)) < 1e-9)
+})
