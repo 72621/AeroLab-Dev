@@ -5,6 +5,9 @@ import { criticalAngle, totalMass } from '../physics/flight'
 import { World } from '../scene/World'
 import type { Design, Flight, Mission } from '../shared/types'
 
+// 界面刷新率：物理每帧都跑，React 只刷 ~30fps（3D 位置靠 0.1s 遥测插值，不会卡顿）。
+const PAINT_MS = 33
+
 export default function ManualFlight({ mission, design, wind = 0 }: { mission: Mission; design: Design; wind?: number }) {
   const engineRef = useRef<Engine | null>(null)
   if (!engineRef.current) engineRef.current = createManualFlight(design, mission)
@@ -40,11 +43,16 @@ export default function ManualFlight({ mission, design, wind = 0 }: { mission: M
   useEffect(() => {
     let raf = 0
     let last = performance.now()
+    let lastPaint = 0
     function frame(now: number) {
       const dt = Math.min(.05, (now - last) / 1000)
       last = now
       const s = engineRef.current!.step(dt, { pitch: pitchRef.current })
-      setState({ ...s })
+      // 结束或到节奏点才刷新界面；结束时多刷一次展示结果。
+      if (s.finished || now - lastPaint >= PAINT_MS) {
+        lastPaint = now
+        setState({ ...s })
+      }
       raf = requestAnimationFrame(frame)
     }
     raf = requestAnimationFrame(frame)
@@ -59,7 +67,11 @@ export default function ManualFlight({ mission, design, wind = 0 }: { mission: M
   }, [state])
 
   const weight = totalMass(design, mission) * 9.81
-  const status = state.stalled ? '失速！推杆' : state.exceeded ? '跑道已用尽 · 未离地' : state.airborne ? '已离地' : '地面滑跑'
+  const status = state.finished ? state.result
+    : state.stalled ? '失速！推杆'
+    : state.exceeded ? '跑道已用尽'
+    : state.airborne ? '已离地'
+    : '地面滑跑'
 
   return (
     <div className="manual">
@@ -67,7 +79,7 @@ export default function ManualFlight({ mission, design, wind = 0 }: { mission: M
         <World mode="flight" mission={mission} design={design} windSpeed={wind}
           primary={primary} time={state.t} resetView={0} onNavigate={() => {}} />
         <span className="manual-hint">临界迎角 {criticalAngle}°</span>
-        <span className={'manual-state' + (state.stalled ? ' warn' : '')}>{status}</span>
+        <span className={'manual-state' + (state.finished ? (state.passed ? '' : ' warn') : state.stalled ? ' warn' : '')}>{status}</span>
       </div>
       <div className="manual-gauges" aria-hidden="true">
         <div className="g"><span>迎角 α</span><strong>{state.alpha.toFixed(1)}°</strong></div>
@@ -75,8 +87,8 @@ export default function ManualFlight({ mission, design, wind = 0 }: { mission: M
         <div className="g"><span>空速</span><strong>{state.airspeed.toFixed(1)} m/s</strong></div>
         <div className="g"><span>升力/重力</span><strong>{(state.lift / weight).toFixed(2)}</strong></div>
         <div className="g"><span>状态</span>
-          <strong className={state.stalled ? 'warn' : state.exceeded ? 'warn' : state.airborne ? 'good' : ''}>
-            {state.stalled ? '失速！推杆' : state.exceeded ? '跑道已用尽' : state.airborne ? '已离地' : '地面滑跑'}
+          <strong className={state.finished ? (state.passed ? 'good' : 'warn') : state.stalled || state.exceeded ? 'warn' : state.airborne ? 'good' : ''}>
+            {status}
           </strong>
         </div>
       </div>

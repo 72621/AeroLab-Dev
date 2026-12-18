@@ -109,3 +109,42 @@ test('手动试飞：0.1s 遥测采样与飞行快照可喂给原 3D 场景', ()
   assert.equal(f.state.samples.length, 1)
   assert.equal(f.state.samples[0]!.t, 0)
 })
+
+test('手动试飞：强配置过终点线即判定成功并停止推进', () => {
+  const f = createManualFlight({ area: 19, mass: 920, power: 175, alpha: 12 }, m1)
+  let guard = 0
+  while (!f.state.finished && guard++ < 120) f.step(0.5, { pitch: 0 })
+  assert.equal(f.state.passed, true)
+  assert.equal(f.state.result, '试飞成功')
+  assert.ok(f.state.liftoff !== null)
+  const tBefore = f.state.t
+  f.step(5, { pitch: 1 })
+  assert.equal(f.state.t, tBefore, '结束后不再推进')
+})
+
+test('手动试飞：过线时迎角超临界角判失速过线', () => {
+  const f = createManualFlight({ area: 19, mass: 920, power: 210, alpha: 15 }, m1)
+  let guard = 0
+  while (!f.state.finished && guard++ < 120) f.step(0.5, { pitch: 0 })
+  assert.equal(f.state.finished, true)
+  assert.equal(f.state.passed, false)
+  assert.equal(f.state.result, '失速过线')
+})
+
+test('手动试飞：跑道内未离地判跑道已用尽', () => {
+  const f = createManualFlight({ area: 10, mass: 1200, power: 90, alpha: 6 }, m1)
+  let guard = 0
+  while (!f.state.finished && guard++ < 120) f.step(0.5, { pitch: 0 })
+  assert.equal(f.state.finished, true)
+  assert.equal(f.state.exceeded, true)
+  assert.equal(f.state.passed, false)
+  assert.equal(f.state.result, '跑道已用尽')
+})
+
+test('手动试飞：超过时间上限未过线判超时', () => {
+  const f = createManualFlight({ area: 10, mass: 1200, power: 90, alpha: 6 }, m1, { maxTime: 2 })
+  f.step(3, { pitch: 0 })
+  assert.equal(f.state.finished, true)
+  assert.equal(f.state.result, '超时未过线')
+  assert.ok(f.state.x < runway)
+})
