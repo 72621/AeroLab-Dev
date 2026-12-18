@@ -19,14 +19,15 @@ const home:Record<Mode,View>={
   tunnel:{yaw:.24,pitch:.132,zoom:1},
   flight:{yaw:.32,pitch:.32,zoom:1},
   // 学习工坊第一人称：yaw=0 正对黑板，pitch 为视线高度偏置。
+  recovery:{yaw:0,pitch:0,zoom:1},
   rocket:{yaw:0,pitch:0,zoom:1},
   academy:{yaw:0,pitch:.02,zoom:1}
 }
 // 基地全景：扩大到包含北侧大陆与南侧学习工坊后的岛屿范围。
 const baseYaw=.29, basePitch=.59, baseSize=97
-// 基地标签锚点：五个可点击建筑。学习工坊在南侧高地上。
+// 基地标签锚点：六个可点击建筑。学习工坊在南侧高地上。
 const pinAnchors=[
-  {x:-15,y:7,z:-9},{x:15,y:8,z:-9},{x:3,y:.5,z:8},{x:34,y:10,z:19},{x:0,y:3.2,z:30.2}
+  {x:-15,y:7,z:-9},{x:15,y:8,z:-9},{x:3,y:.5,z:8},{x:34,y:10,z:19},{x:-23,y:2,z:31},{x:0,y:3.2,z:30.2}
 ] as const
 
 type RigProps = {
@@ -83,7 +84,7 @@ function Rig({mode,rig,labels,planes}:RigProps){
         pt.set(pinAnchors[i].x,pinAnchors[i].y,pinAnchors[i].z).project(camera)
         const x0=(pt.x+1)*w/2, y0=(1-pt.y)*h/2
         const x=T.MathUtils.clamp(x0,gap/2,w-gap/2)
-        let y=T.MathUtils.clamp(y0,i===4?h-86:mobile?70:90,h-56)
+        let y=T.MathUtils.clamp(y0,pin.mode==='academy'?h-86:mobile?70:90,h-56)
         for(const prev of boxes){
           if(Math.abs(x-prev.x)<gap&&Math.abs(y-prev.y)<36)y=prev.y+38
         }

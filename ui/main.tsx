@@ -90,7 +90,7 @@ function ReplayReadout({a,b,time}:{a:Flight;b?:Flight;time:number}){
   </div>
 }
 function App(){
-  const [mode,setMode]=useState<Mode>(()=>location.search==='?module=rocket'?'rocket':new URLSearchParams(location.search).get('module')==='academy'?'academy':'base')
+  const [mode,setMode]=useState<Mode>(()=>location.search==='?module=recovery'?'recovery':location.search==='?module=rocket'?'rocket':new URLSearchParams(location.search).get('module')==='academy'?'academy':'base')
   const [progress,setProgress]=useState(readProgress)
   const [task,setTask]=useState(1)
   const mission=missions[task-1]
@@ -122,7 +122,7 @@ function App(){
   const calibrated=tunnel(design,wind)
   const final=time>=duration
   const inFlight=mode==='flight'
-  const modeName=pages[mode]
+  const modeName=mode==='recovery'?'海上回收':pages[mode]
   const heading=mode==='base'?mission.name:mode==='workshop'?'定制你的飞机':mode==='tunnel'?'气流与迎角':comparison?'双机对照':'试飞记录'
   const failure=diagnose(primary,mission)
   useEffect(()=>{
@@ -205,13 +205,13 @@ function App(){
   return <>
     <header><div className="wrap top">
       <Logo/>
-      <nav aria-label="切换模块">{(Object.keys(pages) as Mode[]).map(k=>
-        <button key={k} onClick={()=>navigate(k)} aria-pressed={k===mode}><Icon k={k}/>{pages[k]}</button>
+      <nav aria-label="切换模块">{(Object.keys(pages) as (keyof typeof pages)[]).map(k=>
+        <button key={k} onClick={()=>navigate(k)} aria-pressed={k===mode||k==='rocket'&&mode==='recovery'}><Icon k={k}/>{pages[k]}</button>
       )}</nav>
       <button className="archive" onClick={()=>setDialog('archive')}><Icon k="archive"/>飞行档案{archive.length>0&&<b>{archive.length}</b>}</button>
     </div></header>
     <main className="wrap">
-      {mode==='rocket'?<Rocket back={()=>navigate('base')}/>:mode==='academy'?<LearningWorkshop {...{mode,mission,design,windSpeed:wind,primary,time,resetView:home,onNavigate:navigate,progress}}
+      {mode==='rocket'||mode==='recovery'?<Rocket key={mode} recovery={mode==='recovery'} back={()=>navigate('base')}/>:mode==='academy'?<LearningWorkshop {...{mode,mission,design,windSpeed:wind,primary,time,resetView:home,onNavigate:navigate,progress}}
         onProgress={setProgress} onAsk={()=>setDialog('mentor')} onApply={(plane,speed)=>{
           resetAnswer()
           setDesign(constrain(plane,mission))

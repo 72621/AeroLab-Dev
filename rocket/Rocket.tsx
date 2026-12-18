@@ -1,3 +1,4 @@
+import { Recovery } from './Recovery'
 import { useEffect, useMemo, useState } from 'react'
 import './rocket.css'
 import { LaunchView } from './LaunchView'
@@ -8,7 +9,8 @@ type Phase = 'ready' | 'count' | 'play' | 'pause' | 'done'
 
 const emptyFrame: Frame = { t: 0, h: 0, v: 0, fuel: 0, lit: false }
 
-export function Rocket({ back }: { back: () => void }) {
+export function Rocket({ back, recovery = false }: { back: () => void; recovery?: boolean }) {
+  const [landing, setLanding] = useState(recovery)
   const [fuel, setFuel] = useState(250)
   const [payload, setPayload] = useState(100)
   const [thrust, setThrust] = useState(17)
@@ -67,6 +69,7 @@ export function Rocket({ back }: { back: () => void }) {
     setIdx(e.target.valueAsNumber)
     setPhase(e.target.valueAsNumber === frames.length - 1 ? 'done' : 'pause')
   }
+  if (landing) return <Recovery back={() => setLanding(false)} />
   return (
     <div className="layout rk-root">
       <section className="viewer">
@@ -218,6 +221,16 @@ export function Rocket({ back }: { back: () => void }) {
           <p className="rk-note">教学模型 · 干重 500 kg，竖直飞行，忽略空气阻力和分级。</p>
         </div>
 
+        <button
+          className={phase === 'done' ? 'primary' : 'contrast'}
+          onClick={() => {
+            setPhase(phase === 'play' ? 'pause' : phase === 'count' ? 'ready' : phase)
+            setLanding(true)
+            window.scrollTo(0, 0)
+          }}
+        >
+          {phase === 'done' ? '进入回收训练' : '海上回收挑战'} →
+        </button>
         <div className="buttons">
           <button className="secondary" onClick={back}>
             返回基地

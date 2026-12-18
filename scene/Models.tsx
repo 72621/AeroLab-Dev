@@ -1,3 +1,4 @@
+import {makeDeck,makeBoat} from '../rocket/deck'
 import {makePort} from './port'
 import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
@@ -13,10 +14,11 @@ export const pins = [
   {mode:'tunnel', name:'虚拟风洞', point:new T.Vector3(15,8,-9)},
   {mode:'flight', name:'极限试飞', point:new T.Vector3(3,.5,8)},
   {mode:'rocket',name:'火箭工坊',point:new T.Vector3(34,5,19)},
+  {mode:'recovery',name:'海上回收',point:new T.Vector3(-23,0,31)},
   {mode:'academy', name:'学习工坊', point:new T.Vector3(0,3.4,30.2)}] as const
 const orange='#ff7225', blue='#1186fe'
 
-function Batch({mesh}:{mesh:T.InstancedMesh}) {
+export function Batch({mesh}:{mesh:T.InstancedMesh}) {
   useEffect(()=>()=> {
     mesh.geometry.dispose()
     for(const m of [mesh.material].flat())m.dispose()
@@ -85,6 +87,7 @@ function Clouds(){
 }
 
 export function Island({design,onNavigate}:SceneProps) {
+  const deck=useMemo(makeDeck,[]),ship=useMemo(makeBoat,[])
   const port=useMemo(makePort,[])
   const earth=useMemo(makeIsland,[]), waves=useMemo(makeWater,[]), academy=useMemo(makeAcademy,[])
   const fan=useRef<T.Group>(null), radar=useRef<T.Group>(null)
@@ -109,6 +112,7 @@ export function Island({design,onNavigate}:SceneProps) {
     waves.position.z=Math.sin(clock.elapsedTime*.34)*.37
   })
   return <>
+    <group position={[-23,-.4,31]} scale={.58}><Batch mesh={deck}/></group><group position={[-34,-1.7,27]} scale={.55}><Batch mesh={ship}/></group>
     <group position={[34,0,19]}><Batch mesh={port}/></group><Batch mesh={waves}/><Batch mesh={earth}/><Batch mesh={academy}/>
     <group ref={fan} position={[15,3.72,-4.04]}><Batch mesh={details.fan}/></group>
     <group ref={radar} position={[0,13.45,-11]}><Batch mesh={details.radar}/></group>
@@ -116,9 +120,9 @@ export function Island({design,onNavigate}:SceneProps) {
     <Turbine x={23.5} z={-7.6}/>
     <group position={[0,deckY,4]}><Plane area={design.area} power={design.power}/></group>
     <Clouds/>
-    {pins.map(p=><mesh key={p.mode} position={p.mode==='rocket'?p.point:p.mode==='flight'?[0,1.6,4]:p.mode==='academy'?[0,3.4,30.2]:[p.point.x,3,-9]}
+    {pins.map(p=><mesh key={p.mode} position={p.mode==='recovery'?p.point:p.mode==='rocket'?p.point:p.mode==='flight'?[0,1.6,4]:p.mode==='academy'?[0,3.4,30.2]:[p.point.x,3,-9]}
       onClick={e=>{if(e.delta<5){e.stopPropagation();onNavigate(p.mode)}}}>
-      <boxGeometry args={p.mode==='rocket'?[10,11,10]:p.mode==='flight'?[54,3.2,7]:p.mode==='academy'?[12,6.5,6.4]:[12,6,9]}/>
+      <boxGeometry args={p.mode==='recovery'?[14,4,9]:p.mode==='rocket'?[10,11,10]:p.mode==='flight'?[54,3.2,7]:p.mode==='academy'?[12,6.5,6.4]:[12,6,9]}/>
       <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false}/>
     </mesh>)}
   </>
