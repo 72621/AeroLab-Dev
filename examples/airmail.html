@@ -1,0 +1,946 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>云岛邮局 · 飞行实验室</title>
+  <style>
+:root {
+  --navy: #173852;
+  --muted: #486478;
+  --paper: #fffaf0;
+  --rule: #d8d7c8;
+  --gold: #ffcd52;
+  --orange: #ad4023;
+  --air: #216d96;
+  font-family: "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
+  color: var(--navy);
+  font-size: 15px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body {
+  margin: 0;
+  background: #e7f3f5;
+  background-image: radial-gradient(#aac8d1 0.7px, transparent 0.8px);
+  background-size: 18px 18px;
+}
+main {
+  width: min(1220px, 94%);
+  margin: clamp(18px, 6vh, 70px) auto;
+  background: var(--paper);
+  border: 2px solid var(--navy);
+  border-radius: 18px;
+  box-shadow: 0 6px var(--navy), 0 18px 36px #20567420;
+  overflow: hidden;
+}
+main::before {
+  display: block;
+  content: "";
+  height: 8px;
+  background: repeating-linear-gradient(-52deg,#ed654a 0 18px,var(--paper) 18px 32px,#287fa8 32px 50px,var(--paper) 50px 64px);
+}
+h1, h2, p { margin: 0 }
+button, input { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation }
+button { border: none; background: transparent; font-weight: 650 }
+button:disabled, input:disabled { opacity: .63; cursor: default }
+:focus-visible { outline: 3px solid #0d82ad; outline-offset: 4px }
+header, .identity, nav, .panel-top, #restart, .primary, .radio, .feedback, footer {
+  display: flex;
+  align-items: center;
+}
+header, footer, .panel-top, .feedback { justify-content: space-between }
+header { padding: 18px 26px; gap: 18px; border-bottom: 2px solid var(--navy) }
+.identity { gap: 12px }
+.logo { width: 52px }
+h1 { font-size: 25px; font-weight: 900; letter-spacing: .05em }
+.subtitle { border-left: 1px solid #90a2a3; padding-left: 12px; color: var(--muted); line-height: 1.1 }
+nav { padding: 4px; gap: 4px; border-radius: 11px; background: #ecebde }
+nav button { white-space: nowrap; padding: 9px 17px; border-radius: 8px; font-size: 14px }
+nav b { font-family: ui-monospace, monospace; margin-right: 4px; color: var(--air) }
+nav [aria-pressed="true"] { color: #fffaf0; background: var(--navy) }
+nav [aria-pressed="true"] b { color: var(--gold) }
+nav [aria-pressed="false"]:enabled:hover { background: #fffaf0 }
+.station { display: grid; grid-template-columns: minmax(0, 1fr) clamp(345px, 33%, 400px) }
+.scene-column { display: flex; flex-direction: column; min-width: 0 }
+.viewport { position: relative; isolation: isolate; background: #63bcde; overflow: hidden }
+canvas { image-rendering: pixelated; width: 100%; display: block }
+.hud {
+  display: flex;
+  align-items: center;
+  position: absolute;
+  font-size: clamp(12px, 1.12vw, 14px);
+  line-height: 1.4;
+  font-weight: 630;
+  color: #fffaf0;
+  background: #113d57f0;
+  padding: 6px 11px;
+  border-radius: 5px;
+  box-shadow: 0 2px #09294070;
+}
+#wind { top: 4%; right: 2.3%; gap: 8px }
+#wind::before { content: ""; width: 8px; height: 8px; background: var(--gold) }
+.telemetry { left: 2.3%; bottom: 4% }
+.telemetry span+span { margin-left: 10px; padding-left: 10px; border-left: 1px solid #90bac7 }
+.radio { flex: 1; gap: 16px; border-top: 2px solid var(--navy); padding: 20px 26px; min-height: 132px }
+.bird { width: 58px; flex: none }
+.radio h2 { color: var(--orange); font-size: 16px; margin-bottom: 4px }
+.radio h2 span { font-size: 12px; color: var(--muted); margin-left: 6px; font-weight: 500 }
+.radio p { max-width: 44em }
+.panel {
+  display: flex;
+  flex-direction: column;
+  padding: 24px clamp(18px, 2.2vw, 30px) 26px;
+  border-left: 2px solid var(--navy);
+  background: #fffdf7;
+}
+.channel { font: bold 13px/1.3 ui-monospace, monospace; color: var(--air); letter-spacing: .09em }
+#restart { font-size: 13px; color: var(--muted); gap: 4px; padding: 5px 0 5px 10px }
+#restart:hover { color: var(--orange) }
+#restart svg { width: 15px }
+.panel h2 { margin: 8px 0 5px; font-size: 25px }
+#task { color: var(--muted); font-size: 14px; min-height: 3.1em }
+.readings { margin: 16px 0 19px; padding: 13px 0 9px; border-block: 1px solid var(--rule) }
+.row { display: grid; grid-template-columns: 1.1fr .84fr 1fr; align-items: center; text-align: right; padding: 6px 0 }
+.units { padding: 0 0 2px; color: var(--muted); font-size: 12px }
+.key { display: flex; align-items: center; gap: 6px; font-size: 14px }
+.key::before { content: ""; width: 20px; height: 3px; background: #087ab9 }
+.sample::before { height: 5px; background: repeating-linear-gradient(90deg,#c65c1f 0px 4px,transparent 4px 8px) }
+.parameters { margin: auto 0 17px }
+.parameters label, .bounds { display: flex; justify-content: space-between; align-items: center; gap: 5px; font-weight: 650 }
+#value { font-size: 20px; font-weight: 800; color: var(--orange) }
+#param { width: 100%; height: 29px; margin: 5px 0 0; display: block; accent-color: var(--air) }
+.bounds { font-size: 12px; color: var(--muted); font-weight: 500 }
+.feedback { min-height: 30px; margin-top: 10px; font-size: 13px; gap: 4px; flex-wrap: wrap }
+#hint { cursor: pointer; font-weight: 500 }
+#guide { margin: 0; width: 16px; height: 16px; accent-color: var(--air) }
+#result { font-weight: 650 }
+#result[data-ok="true"] { color: #10714c }
+.primary {
+  gap: 10px;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: .04em;
+  padding: 11px 14px;
+  border: 2px solid var(--navy);
+  border-radius: 8px;
+  background: var(--gold);
+  box-shadow: inset 0 3px #ffe698, 0 4px var(--navy);
+}
+.primary svg { width: 15px; fill: currentColor }
+.primary:enabled:hover { background: #ffda77 }
+.primary:enabled:active { transform: translateY(3px); box-shadow: 0 1px var(--navy) }
+footer { padding: 12px 26px; border-top: 1px solid var(--rule); font-size: 12px; color: var(--muted) }
+@media (max-width: 1000px) {
+  .radio { padding: 17px 20px; gap: 11px }
+  .panel { padding: 16px 18px 22px }
+  nav button { padding: 9px 10px }
+  .subtitle { display: none }
+  .bird { width: 46px }
+}
+@media (max-width: 830px) {
+  main { max-width: 680px; margin: 13px auto 25px }
+  header { flex-wrap: wrap; padding: 13px 16px; gap: 11px }
+  .identity { gap: 8px }
+  .subtitle { display: block; font-size: 13px }
+  h1 { font-size: 20px }
+  .logo { width: 40px }
+  nav { width: 100%; gap: 2px }
+  nav button { flex: 1; padding: 10px 2px; font-size: 13px }
+  .station { display: flex; flex-direction: column }
+  .panel { border-left: 0; border-top: 1px solid var(--rule); padding: 12px 18px 20px }
+  .panel h2 { font-size: 21px; margin: 0 0 3px }
+  .radio { min-height: 0; padding: 12px 16px; font-size: 13px }
+  .radio h2 { font-size: 14px; margin: 0 0 2px }
+  .readings { margin: 10px 0; padding: 8px 0 5px }
+  .row { padding: 4px 0 }
+  .parameters { margin: 0 0 9px }
+  .feedback { margin-top: 4px }
+  .hud { padding: 4px 6px; font-size: 11px }
+  #task { font-size: 13px; min-height: 0 }
+  footer { padding: 10px 14px; gap: 4px; flex-wrap: wrap }
+}
+@media (max-width: 390px) {
+  nav b { margin-right: 0 }
+  nav button { font-size: 12px }
+  .bird { width: 37px }
+  .key { font-size: 13px; gap: 4px }
+  .key::before { width: 13px }
+  .row { font-size: 13px }
+  .units { font-size: 12px }
+  footer { font-size: 11px }
+}
+
+</style>
+
+
+
+
+</head>
+<body>
+  <main>
+    <header>
+      <div class="identity">
+        <svg class="logo" viewBox="0 0 34 18" aria-hidden="true" shape-rendering="crispEdges">
+          <path fill="#247aa6" d="M0 3h34v3h-2v3h-3v3h-4v3H9v-3H5V9H2V6H0z"/>
+          <path fill="#9ce0ee" d="M2 4h6v2H2zm3 4h4v1H5zm21-4h6v2h-6zm-1 4h4v1h-4z"/>
+          <path fill="#203e54" d="M7 2h20v14H7z"/>
+          <path fill="#fff6db" d="M9 4h16v10H9z"/>
+          <path fill="#e9593b" d="M9 4h3v2h3v2h4V6h3V4h3v3h-3v2h-3v2h-4V9h-3V7H9z"/>
+        </svg>
+        <h1>云岛邮局</h1><span class="subtitle">飞行实验室</span>
+      </div>
+      <nav aria-label="切换实验">
+        <button data-stage="0" aria-pressed="true"><b>01</b> 无风标定</button>
+        <button data-stage="1" aria-pressed="false"><b>02</b> 逆风投递</button>
+        <button data-stage="2" aria-pressed="false"><b>03</b> 变风挑战</button>
+      </nav>
+    </header>
+    <div class="station">
+      <div class="scene-column">
+        <div class="viewport">
+          <canvas id="sky" width="580" height="310" role="img" aria-label="灯塔岛投递区，飞机从左向右飞行，目标为红白靶心。"></canvas>
+          <span id="wind" class="hud"></span>
+          <div class="hud telemetry"><span id="height"></span><span id="velocity"></span></div>
+        </div>
+        <section class="radio">
+          <svg class="bird" viewBox="0 0 32 32" aria-hidden="true" shape-rendering="crispEdges">
+          <path fill="#163e56" d="M4 0h24v2h2v2h2v24h-2v2h-2v2H4v-2H2v-2H0V4h2V2h2z"/>
+          <path fill="#87dced" d="M4 2h24v2h2v24h-2v2H4v-2H2V4h2z"/>
+          <path fill="#4ba7c6" d="M2 20h28v8h-2v2H4v-2H2z"/>
+          <path fill="#143245" d="M6 28h2v-4h2v-3H6V11h3V8h3V5h8v2h3v2h2v5h3v2h2v5h-6v4h2v5H6z"/>
+          <path fill="#fff8e3" d="M10 13h13v8h-2v3h-9v-4h-2zm0 12h13v5H9z"/>
+          <path fill="#ffbc3d" d="M22 16h5v2h2v2h-8v-2h1z"/>
+          <path fill="#143245" d="M18 14h2v3h-2z"/>
+          <path fill="#f16440" d="M8 23h13v3H8zm1-14h13v3H9zm3-2h8v2h-8z"/>
+          <path fill="#234e70" d="M5 13h7v8H5zm5-2h16v2H10z"/>
+          <path fill="#ffcf50" d="M7 14h3v5H7zm8-7h3v2h-3z"/>
+          <path fill="#143245" d="M10 20h3v1h3v-1h3v2h-7v-1h-2z"/>
+        </svg>
+          <div>
+            <h2>小鸥塔台 <span>本地助教</span></h2>
+            <p id="advice" aria-live="polite">正在载入飞行实验…</p>
+          </div>
+        </section>
+      </div>
+      <section class="panel" aria-label="实验控制台">
+        <div class="panel-top">
+          <div class="channel" id="channel">FLIGHT LAB / 01</div>
+          <button id="restart" aria-label="重置所有实验">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 2v6h6M3 8a7.2 7.2 0 1 1 .8 6"/></svg>重置
+          </button>
+        </div>
+        <h2 id="title">校准邮包模型</h2>
+        <p id="task"></p>
+        <div class="readings">
+          <div class="row units"><span></span><span>下落时间</span><span>水平位移</span></div>
+          <div class="row"><span class="key sample" id="recordLabel">试飞记录</span><strong id="time"></strong><strong id="distance"></strong></div>
+          <div class="row"><span class="key forecast">模型预测</span><strong id="modelTime"></strong><strong id="modelDistance"></strong></div>
+        </div>
+        <div class="parameters">
+          <label for="param"><span id="paramName">阻力时间常数 τ</span><output for="param" id="value"></output></label>
+          <input id="param" type="range" min="1" max="6" step="0.1" value="5">
+          <div class="bounds"><span id="min"></span><span id="max"></span></div>
+          <div class="feedback">
+            <span id="result" role="status"></span>
+            <label id="hint" hidden><input type="checkbox" id="guide">预测轨迹</label>
+          </div>
+        </div>
+        <button class="primary" id="go">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 0h3v2h3v2h3v2h3v4h-3v2H8v2H5v2H2z"/></svg>
+          <span>进入逆风验证</span>
+        </button>
+      </section>
+    </div>
+    <footer><span>灯塔岛 · 空投实验</span><span>模拟数据　/　线性空气阻力模型</span></footer>
+    <noscript>请启用 JavaScript 后进行试飞。</noscript>
+  </main>
+<script>
+// 1 号负责。创建一次场景，返回只读取当前试飞快照的绘制函数。
+// 体素坐标使用 x 沿航向、y 向上、z 朝近景。所有距离按游戏比例绘制。
+globalThis.AeroScene = {
+ create(canvas) {
+  "use strict";
+  const level = 1.35;
+  const ctx = canvas.getContext("2d",{alpha:false});
+  const W = canvas.width, H = canvas.height, buffer = ctx.createImageData(W,H);
+  const pixels = new Uint32Array(buffer.data.buffer), depth = new Float32Array(W*H);
+  const {sin,cos,ceil,floor,abs,sqrt,round,min,max,PI} = Math;
+  let seed = 1944;
+  const rnd = () => (seed = (1664525*seed+1013904223) >>> 0)/4294967296;
+  const packed = (r,g,b) => (255<<24)|(min(255,max(0,round(b)))<<16)|(min(255,max(0,round(g)))<<8)|min(255,max(0,round(r)));
+  const rgb = n => packed(n>>16,n>>8&255,n&255);
+  const tint = (c,amt,c2) => packed((c&255)*(1-amt)+(c2&255)*amt,(c>>8&255)*(1-amt)+(c2>>8&255)*amt,(c>>16&255)*(1-amt)+(c2>>16&255)*amt);
+  const colors = new Map();
+  function material(n) {
+    if (!colors.has(n)) {
+      let r=n>>16, g=n>>8&255, b=n&255;
+      colors.set(n,[packed(1.045*r+8,1.04*g+5,b+3),rgb(n),packed(.7*r+1,.77*g+4,.81*b+11)]);
+    }
+    return colors.get(n);
+  }
+  const U=5.8, c=cos(.35), s=sin(.35), cY=cos(.38), sY=sin(.38);
+  const proj=(x,y,z) => [338+U*(c*x-s*z),223+U*(sY*(s*x+c*z)-cY*y),cY*(s*x+c*z)+sY*y];
+  function face(p,a,b,col) {
+    const x=p[0],y=p[1],z=p[2],ax=a[0],ay=a[1],bx=b[0],by=b[1];
+    const left=max(0,ceil(x+min(0,ax)+min(0,bx)-.5)), right=min(W,ceil(x+max(0,ax)+max(0,bx)-.5));
+    const top=max(0,ceil(y+min(0,ay)+min(0,by)-.5)), bottom=min(H,ceil(y+max(0,ay)+max(0,by)-.5));
+    if (right<=left || bottom<=top) return;
+    const det=ax*by-bx*ay, du=by/det, dv=-ay/det;
+    for(let j=top;j<bottom;j++) {
+      let u=du*(left+.5-x)-bx*(j+.5-y)/det, v=dv*(left+.5-x)+ax*(j+.5-y)/det;
+      for(let i=left, k=j*W+i; i<right; i++,k++,u+=du,v+=dv) {
+        if (u<0 || u>=1 || v<0 || v>=1) continue;
+        const q=z+a[2]*u+b[2]*v;
+        if (q>depth[k]) {pixels[k]=col; depth[k]=q}
+      }
+    }
+  }
+  function block(x,y,z,w,h,d,color) {
+    const p=proj(x+w/2,y+h,z+d/2), a=[-U*c*w,-U*sY*s*w,-cY*s*w], b=[U*s*d,-U*sY*c*d,-cY*c*d], v=[0,U*cY*h,-sY*h];
+    const f=material(color);
+    face(p,a,b,f[0]);face(p,a,v,f[1]);face(p,b,v,f[2]);
+  }
+  function rect(x,y,w,h,color) {
+    const left=max(0,round(x)), right=min(W,round(x+w));
+    if (right<=left) return;
+    for(let row=max(0,round(y));row<min(H,round(y+h));row++) pixels.fill(rgb(color),row*W+left,row*W+right);
+  }
+  function spot(x,y,w,h,color,opacity) {
+    const start=max(0,ceil(y-h)),end=min(H,ceil(y+h));
+    for (let j=start;j<end;j++) {
+      let r=w*sqrt(max(0,1-((j-y)/h)**2)),stop=min(W,ceil(x+r));
+      for(let i=max(0,ceil(x-r));i<stop;i++) {
+        const k=j*W+i;
+        pixels[k]=tint(pixels[k],opacity,rgb(color));
+      }
+    }
+  }
+  function skyCloud(x,y,k) {
+    const parts=[[0,0,10,2],[3,-2,5,3],[5,-4,4,5],[7,-5,3,5],[9,-3,3,4],[11,-1,5,3],[14,0,5,2]];
+    for(let [dx,dy,w,h] of parts) rect(x+dx*k,y+dy*k,w*k,h*k,0xfffbee);
+    rect(x,y+k,19*k,k,0xe5f8ff);rect(x+4*k,y+2*k,11*k,k,0xc6ecf9);
+    rect(x+11*k,y-1*k,2*k,2*k,0xe5f8ff);rect(x+13*k,y,4*k,k,0xe5f8ff);
+    rect(x-4*k,y+k,3*k,k,0xf4ffff);
+  }
+  const sea=-2.6;
+  const contour=[[-10,12],[-13,17],[-15,20],[-16,21],[-18,23],[-19,23],[-18,24],[-16,23],[-15,22],[-14,22],[-13,21],[-14,19],[-12,19],[-10,17],[-8,15],[-5,13],[0,8]];
+  function background() {
+    depth.fill(-999);
+    for(let y=0;y<H;y++) {
+      const col=y<102?tint(rgb(0x58bef5),Math.floor(y/5)*5/102,rgb(0xfff2c9)):tint(rgb(0x48cfe0),floor((y-102)/6)*6/(H-102),rgb(0x137ab9));
+      pixels.fill(col,W*y,W*(y+1));
+    }
+    skyCloud(-42,29,4);skyCloud(154,44,5);skyCloud(355,20,3);skyCloud(482,56,6);
+    skyCloud(81,84,2);skyCloud(281,81,2);skyCloud(437,76,1);
+    for (let i=0;i<23;i++) rect(rnd()*W,86+floor(rnd()*13),5+rnd()*50,1+rnd()*2,0xfff8dc);
+    for (let [x,z,k] of [[-30,102,44],[50,102,21],[270,102,12],[330,102,26],[377,102,13],[558,102,27],[102,112,8],[507,110,11]]) {
+      for (let j=-17;j<=17;j++) {
+        let h=round((1-abs(j)/18)*k/4+rnd()*1.3)*4;
+        let left=x+j*k*.13;
+        rect(left,z-h,ceil(k*.13)+1,h,0x93c5ce);
+        rect(left,z-h*.53,ceil(k*.13)+1,h*.53,0x75b2bf);
+      }
+      rect(x-2.3*k,z,k*4.8,2,0xc7f1ef);
+    }
+    for(let i=0;i<1520;i++) {
+      const x=rnd()*W,y=104+rnd()*206;
+      const w=(2+(y-104)/19)*rnd()+1;
+      const tone=tint(pixels[floor(y)*W+floor(x)],.08+.19*rnd(),rgb(rnd()<.52?0xf5fdff:0x06549f));
+      const pos=floor(y)*W+floor(x);
+      pixels.fill(tone,pos,pos+min(W-floor(x),round(w)));
+    }
+    for(let [x,y,d] of [[20,149,1.1],[228,122,.6],[563,141,1.05],[66,151,.55]]) {
+      rect(x-39*d,y,77*d,2,0xc8fff8);rect(x-33*d,y-5*d,65*d,5*d,0x478c97);
+      rect(x-29*d,y-9*d,55*d,5*d,0x71bd95);
+      for(let i=0;i<7;i++) {
+        const x1=x-25*d+i*7*d,k=d*(.4+rnd());
+        for (let j=0;j<5;j++) rect(x1-(5-j)*k,y-8*d-(j+1)*3*k,(5-j)*2*k,3*k+1,i%2?0x408c83:0x519e8c);
+      }
+    }
+    for(let x of [0,9,-9]) {
+      rect(265+x*1.2,61+abs(x)*.6,3,1,0x438099);
+      rect(268+x*1.2,62+abs(x)*.6,3,1,0x438099);
+      rect(271+x*1.2,61+abs(x)*.6,3,1,0x438099);
+    }
+    spot(359,236,164,52,0x18e5c3,.40);
+    spot(365,239,152,43,0x4affe7,.32);
+    spot(365,239,144,41,0x1a817e,.35);
+    for(let i=0;i<contour.length;i++) {
+      const [left,right]=contour[i],z=-19+2*i;
+      const width=right-left, mid=(left+right)/2;
+      block(mid,sea-.14,z,width+4,.23,2.04,0x81e1d2);
+      block(mid,sea-.08,z,width+2.25,.27,2.05,0xc4fff3);
+      block(mid,sea,z,width+1.3,1.25,2.01,0xd99854);
+      block(mid,sea+1,z,width+.87,1.12,2,0xeec578);
+      block(mid,-.82,z,width,.82,2,[0x87be4e,0x95c952,0x8bc64e,0x90c552][i%4]);
+      for(let j=0;j<width*.13;j++) block(left+rnd()*(width-2)+1,.003,z+rnd()-.5,.3+rnd()*1.6,.022,.55,rnd()>.4?0xa8d35e:0x79b44a);
+    }
+  }
+  function pine(x,z,k) {
+    block(x+.7,.04,z+.25,3.1*k,.035,2.8*k,0x5da34d);
+    block(x,0,z,.83*k,2.5*k,.83*k,0x8d5635);
+    [0x126d56,0x138763,0x22a56e,0x47bd75].forEach((color,j)=>{
+      const d=(4.1-j)*k;
+      block(x,(1.2+1.45*j)*k,z,d,1.75*k,d,color);
+    });
+  }
+  function lighthouse() {
+    const x=15,z=-10;
+    function layer(y,w,h,color) {block(x,y,z,w,h,w,color)}
+    layer(0,7.8,.7,0x9a967c);layer(.7,7.4,.55,0xe9cf9b);
+    layer(1.25,6.4,3.55,0xe24232);layer(4.8,6.25,3.95,0xffeed1);
+    layer(8.75,5.65,3.7,0xe94730);layer(12.45,5.25,4.2,0xffeed7);
+    layer(16.65,5.25,.72,0xec5437);layer(17.37,7.5,.7,0x244661);
+    layer(18.07,7.4,.24,0xffd97c);
+    for(let i of [-1,1]) {
+      for(let j of [-3.35,0,3.35]) {
+        block(x+j,18.22,z+3.4*i,.19,1.42,.19,0x28445b);
+        block(x+3.4*i,18.22,z+j,.19,1.42,.19,0x28445b);
+      }
+      block(x,19.54,z+3.4*i,7,.18,.19,0x25455f);
+      block(x+3.4*i,19.54,z,.19,.18,7,0x25455f);
+    }
+    layer(18.31,4,.47,0xe0452e);layer(18.78,3.9,3.3,0x407994);
+    for(let i of [-1,1]) for (let j of [-1,1]) block(x+1.92*i,18.7,z+1.92*j,.32,3.6,.32,0x23435b);
+    block(x-.45,19.3,z+1.96,.59,2.1,.07,0x8cd5e5);
+    layer(22.08,5.5,.4,0x233f57);layer(22.48,5.5,.93,0xcc3629);layer(23.41,4,.85,0xe4462e);
+    layer(24.26,2.5,.78,0xf65a33);layer(25.04,.7,1.24,0x273d55);layer(26.28,.62,.65,0xffb93c);
+    for(let [y,w] of [[5.6,6.25],[13.8,5.25]]) {
+      block(x,y,z+w/2,1,1.85,.14,0x31506a);
+      block(x,y-.18,z+w/2+.1,1.4,.2,.36,0xd55937);
+      block(x+w/2,y,z,.14,1.85,.91,0x213b54);
+    }
+    block(x,1.25,z+3.23,2,2.9,.25,0x77342c);
+    block(x,4.1,z+3.4,2.6,.32,.8,0xffdb91);
+    for(let i=0;i<3;i++) block(x,0,z+3.8+i*.5,2.55,(3-i)*.4,.5,0xffdeb2);
+  }
+  function cottage() {
+    const x=-7,z=-10.6;
+    block(x,0,z,8.8,.65,6.9,0x935b3a);
+    block(x,.65,z,8.5,4.85,6.6,0xffdc99);
+    for(let i=0;i<5;i++) {
+      block(x,5.45+i*.74,z,8.5,.8,6.5-i*1.4,0xfbb955);
+      for(let a of [-1,1]) {
+        block(x,5.35+i*.74,z+a*(4-i*.87),10,.79,1,0xd54427);
+        for(let b=-4;b<=4;b+=2) block(x+b,5.96+i*.74,z+a*(4-i*.87),.18,.25,1.01,0xff7745);
+      }
+    }
+    block(x,9.05,z,10.4,.51,.9,0xff6637);
+    block(x-2.4,6,z-1,1.35,4.35,1.46,0xd6976e);
+    block(x-2.4,10.35,z-1,1.73,.61,1.81,0x734031);
+    const front=z+3.36;
+    block(x,.56,front,1.84,3.56,.2,0x3b7e85);
+    block(x,4,front,2.4,.39,1,0x995836);
+    block(x+.5,1.87,front+.22,.26,.32,.27,0xffcf4c);
+    for(let i of [-1,1]) {
+      block(x+2.65*i,2.18,front,1.7,1.83,.24,0x255476);
+      block(x+2.65*i,2.1,front+.11,.17,2,.17,0xfff1cd);
+      block(x+2.65*i,1.95,front+.2,2,.28,.48,0x9c5938);
+      block(x+3.95*i,.51,front,.32,5.12,.25,0xab5935);
+      block(x+4.25,2.18,z+1.6*i,.25,1.83,1.42,0x22526e);
+    }
+    block(x+4.33,6.1,z,.24,1.27,1,0x3d6480);
+    for(let i=0;i<2;i++) block(x,0,front+.49+i*.6,2.43,.64-.32*i,.73,0xd89956);
+  }
+  function target() {
+    for(let i=-13;i<=13;i++) for(let j=-13;j<=13;j++) {
+      const r=sqrt(i*i+j*j)*.5;
+      if (r>6.52) continue;
+      const color=r>6.13 ? 0x966634 : r>5.54 ? 0xffedb9 : r>4.45 ? 0xd93127 : r>3.27 ? 0xfff7e0 : r>1.98 ? 0xec382a : r>1.02 ? 0xfff8da : 0xff4226;
+      block(i/2,.03,j/2,.504,.16,.504,color);
+    }
+    for(let i of [-1,1]) for (let j of [-1,1]) {
+      block(5.6*i,0,5.6*j,.71,.47,.71,0x774738);
+      block(5.6*i,.47,5.6*j,.58,.45,.58,0xffe874);
+    }
+  }
+  function pier() {
+    for (let i=0;i<13;i++) {
+      block(-4,-.64,11+i*1.28,5.7,.51,1.19,i%3===1 ? 0xc88447 : 0xe8a55d);
+    }
+    for (let i=0;i<4;i++) for (let j of [-1,1]) {
+      block(-4+j*2.75,sea,11+i*5.1,.69,3.52,.69,0x704534);
+      block(-4+j*2.75,.51,11+i*5.1,.78,.44,.78,0xffe0a4);
+    }
+    block(-5,-.12,20,1.73,1.64,1.79,0xb17338);block(-5,1.52,20,.38,.04,1.82,0xffd891);
+  }
+  function boat() {
+    const x=-30,z=18;
+    const b=(dx,y,dz,w,h,d,col)=>block(x+dx,sea+y,z+dz,w,h,d,col);
+    b(.8,-.21,0,10,.07,3.3,0x1375a1);
+    b(.3,.03,0,7.6,.68,2.3,0x1e4962);b(0,.7,0,9,.51,2.9,0xe34d30);b(0,1.19,0,9.6,.41,3,0xfff4d4);
+    b(.1,1.59,0,8.4,.14,2.55,0xa95b3d);b(-.45,1.6,0,.28,10.35,.28,0x663a2e);
+    for(let i=0;i<9;i++) {
+      const w=3.8-i*.4;
+      b(-.69-w/2,2.7+i*.91,0,w,.93,.22,i===1||i===2?0xf16433:0xfff4d4);
+    }
+    for(let i=0;i<6;i++){
+      const w=4-i*.6;b(-.11+w/2,2.63+i*.93,.29,w,.96,.21,0xffd458);
+    }
+    b(-1.29,11.28,0,1.73,.84,.25,0xed4c34);
+  }
+  function ground() {
+    background();
+    for(let [x,z,k] of [[-15,-9,.83],[-12,-13,1.05],[-4,-17,.94],[1,-15,1.6],[5,-14,1.05],[7,-9,1.33],[10,-12,1.16],[21,-8,1],[20,-4,1.24],[17,6,.81],[14,7,.78],[-9,7,.72],[-13,-3,.68],[-16,-5,.65],[9,9,.61]]) pine(x,z,k);
+    for (let [x,z,k] of [[-28,-8,1.4],[-26,-9,.8],[-17,7,1.35],[-14,10,.73],[22,10,1.28],[28,4,1.1],[20,16,.56],[-44,2,1.1],[33,3,.48],[17,21,.81]]) {
+      block(x,sea-.05,z,k*3.8,.1,k*3.7,0x92ede4);block(x,sea,z,k*2.9,k*1.3,k*2.6,0x556c79);
+      block(x-.31,sea+k*1.3,z-.31,k*1.99,k*.63,k*1.59,0x819097);
+    }
+    for(let i=0;i<8;i++) block(5.6+i*1.3,.04,-i*.41,1.18,.05,1.5,0xe7ce7f);
+    for(let i=0;i<64;i++) {
+      let x=-12+28*rnd(),z=-5+13*rnd();
+      if(x*x+z*z<55) continue;
+      block(x,.05,z,.26,.44,.21,0x5b9434);
+      block(x,.44,z,.46,.32,.44,[0xfff59f,0xff8035,0xfffbd1][i%3]);
+    }
+    for (let i=0;i<5;i++) {
+      block(8+i*1.63,0,4,.27,1.18,.37,0xffefd7);
+      block(8+i*1.63,.52,4,1.8,.35,.2,0xffdeb3);
+    }
+    block(10.5,0,-2,.38,1.76,.38,0x77492e);
+    block(10.5,1.74,-2,2.04,1.58,1.38,0xe64432);block(10.5,3.31,-2,1.83,.28,1.23,0xff6742);
+    block(10.5,2.68,-1.27,1.52,.28,.05,0x3f3432);
+    lighthouse();cottage();target();pier();boat();
+  }
+  ground();
+  const world = pixels.slice(), terrain = depth.slice();
+  const glints=Array.from({length:128},()=>[rnd()*W,110+rnd()*198,rnd()*PI*2,2+rnd()*6]);
+  const confetti=Array.from({length:54},(_,i)=>[(rnd()-.5)*15,5+12*rnd(),(rnd()-.5)*11,[0xffd321,0xff5844,0xffffb6,0x54f4ec][i%4]]);
+  function mail(x,y,z) {
+    {
+      const [u,v]=proj(x,y,z);
+      for(let j=-10;j<=10;j++){
+        const w=abs(j)<=6?13:13-(abs(j)-6)*2;
+        rect(u-w,v+j,2*w,1,0x18223f);
+      }
+    }
+    block(x,y-1.16,z,3.08,2.32,2.28,0x29235e);
+    block(x,y-.98,z,3.17,1.69,2.37,0x5238ba);
+    block(x,y+.62,z,3.23,.53,2.45,0x8054ff);
+    block(x,y-1.08,z,.64,2.28,2.54,0xffda62);
+    block(x,y+.86,z,3.25,.33,.53,0xfff7aa);
+  }
+  function plane(x,t,dropHeight) {
+    const height=dropHeight+4.06;
+    const b=(a,y,z,w,h,d,col)=>block(x+a,height+y,z,w,h,d,col);
+    const yellow=0xffb51a, cream=0xfff0ca, red=0xed4829, dark=0x183852;
+    b(-1,-1.45,0,12.35,2.62,3.66,0xdf7610);
+    b(.15,-1.87,0,9.06,.78,3.28,red);
+    b(-.35,-1.24,0,12.51,2.59,3.84,yellow);
+    b(-5.98,-.79,0,5.96,1.93,2.55,yellow);
+    b(-6.52,-.4,0,5.45,.51,2.59,red);
+    b(-3.85,-.48,0,4.77,.52,3.89,red);
+    b(-4.63,-.15,1.96,2.26,1.33,.11,cream);
+    b(-4.63,.26,2.03,.55,.36,.09,red);
+    for(let j of [-1,1]) b(-4.63+j*.56,.63,2.03,.58,.34,.09,red);
+    b(-8.5,.86,0,3.6,1.35,.91,red);b(-8.98,2.2,0,2.65,1,.85,cream);b(-9.25,3.2,0,2.04,.9,.83,red);
+    b(-8.32,.49,0,3.73,.51,9.32,yellow);
+    for(let j of [-1,1]) b(-8.4,.52,j*4.25,3.58,.51,.94,red);
+    b(.87,1.22,0,5.15,2.09,3.55,dark);b(.42,3.29,0,4.17,.57,3.57,yellow);
+    for(let j of [-1,1]) {
+      b(.32,1.49,j*1.8,3.87,1.68,.15,0x327696);b(-.11,1.32,j*1.8,.25,1.97,.26,0x14384a);
+      b(1.38,2.42,j*1.91,1.18,.39,.12,0x81dce5);
+      b(-1.61,1.25,j*1.8,.53,2,.25,yellow);
+      b(3.45,1.52,j*.89,.07,1.5,1.53,0x67bdd8);
+    }
+    b(1.48,0,0,4.53,.55,22.28,0xf99418);
+    b(1.27,.42,0,4.33,.33,21.48,0xffc527);
+    for(let j of [-1,1]) {
+      b(1.43,-.08,j*10.85,4.03,.73,1.91,red);
+      b(1.4,.02,j*9.05,4.54,.76,1.14,cream);
+      b(1.28,.73,j*5.37,.29,.05,6,0xf3a117);
+      b(2.08,-2.96,j*2.17,.4,2.59,.46,dark);
+      b(2.08,-3.77,j*2.17,1.56,1.54,.83,0x203042);
+      b(2.08,-3.48,j*2.17,.99,.94,.92,0x9eb6b5);
+    }
+    b(5.04,-1.42,0,2.13,2.89,3.91,red);
+    b(4.39,-1.43,0,.53,2.93,3.97,cream);
+    b(6.42,-1.19,0,.85,2.42,2.74,dark);
+    const a=t*21;
+    for(let i=-9;i<=9;i++) b(7.24,i*.49*sin(a)-.25,i*.49*cos(a),.48,.59,.59,abs(i)>7?cream:0x243949);
+    b(7.7,-.62,0,.99,1.26,1.31,red);b(8.25,-.37,0,.46,.75,.82,cream);
+  }
+  let from=0;
+  function stipple(x,y,d,color) {rect(round(x)-floor(d/2),round(y)-floor(d/2),d,d,color)}
+  function point(curve,t) {
+    return proj(from+curve.distance(t),level+curve.altitude(t),0);
+  }
+  function forecast(curve) {
+    for(let pass=0;pass<2;pass++) {
+      for(let i=0;i<=145;i++) {
+        const [u,v]=point(curve,i*curve.duration/145);
+        stipple(u,v,pass?2:4,pass?0x6ff6ff:0x1c4180);
+      }
+    }
+    const [u,v]=point(curve,curve.duration);
+    rect(u-7,v-1,15,4,0x1c326c);rect(u-1,v-7,4,15,0x1c326c);
+    rect(u-6,v,13,2,0x65ffff);rect(u,v-6,2,13,0x65ffff);
+  }
+  function measured(curve,time) {
+    for(let i=0;i<=19;i++){
+      const q=curve.duration*i/19;
+      if(q>time)break;
+      const [u,v]=point(curve,q);
+      stipple(u,v,5,0x62312a);stipple(u,v,3,0xffdb48);
+    }
+  }
+  function winds(t,w) {
+    if(!w)return;
+    const direction=w>0?1:-1;
+    for(let i=0;i<10;i++) {
+      const x=24+((550+((i*113+direction*t*(26+abs(w)*4))%550))%550);
+      const y=35+(i*17)%79, len=11+(i%3)*6;
+      rect(x-len/2,y,len,1,0xf5ffff);
+      const tip=x+direction*len/2;
+      for(let j=1;j<=3;j++){
+        stipple(tip-direction*j,y+j,1,0xffffff);
+        stipple(tip-direction*j,y-j,1,0xffffff);
+      }
+    }
+  }
+  function light(t) {
+    const [cx,cy]=proj(15,20.4,-10);
+    for(let j=-24;j<=24;j++) for(let i=0;i<130;i++){
+      const x=round(cx+i),y=round(cy+j+i*.045*sin(1.8*t));
+      if(x>=W || abs(j)>4+.15*i) continue;
+      const k=y*W+x;
+      pixels[k]=tint(pixels[k],.68*(1-i/138),rgb(0xfff199));
+    }
+    spot(cx,cy,31,29,0xffdc33,.18);spot(cx,cy,21,21,0xfff47e,.38);
+    block(15,18.79,-10,3.98,3.21,3.98,0xffdf46);
+    block(15,19.45,-7.97,2,1.89,.11,0xffffdc);
+    for(let j=0;j<3;j++){
+      const x=cx+23+11*j,y=cy-11-(j%2)*8+1.8*sin(t*3+j);
+      rect(x-3,y-1,7,2,0xfffee0);rect(x,y-4,1,8,0xfffee0);
+    }
+  }
+  return function draw({ trial, phase, flight, effect, clock, reduced, guide }) {
+    const { stage, actual, model, release, switchTime, hit, offset, config } = trial;
+    const { height, speed: V, start } = config;
+    from=trial.from;
+    pixels.set(world);depth.set(terrain);
+    const t=reduced?0:clock;
+    for(let [x,y,p,w] of glints) {
+      const k=sin(p+2.6*t);
+      const a=floor(x+sin(t+p)*3),b=floor(y);
+      if(a<0 || a+w>W || k<.32 || depth[b*W+a]>-998 || depth[b*W+a+floor(w)]>-998)continue;
+      rect(a,b,w*k,1,k>.89?0xd1ffff:0x7de7ef);
+      if(k>.99) rect(a+w/2,b-1,1,3,0xffffff);
+    }
+    for(let i=0;i<4;i++){
+      const m=(i*.25+t*.17)%1;
+      const [x,y]=proj(-9.4-m*1.86,11+m*5.3,-11.6);
+      spot(x,y,3+m*3,3+m*2,0xfffcdf,.78-.69*m);
+    }
+    const finished=phase==="result", flying=phase==="fly", cal=stage===0;
+    const since=finished?actual.duration:flight-release;
+    const dropped=finished || (flying && since>=0);
+    const wind=since>=switchTime ? actual.second : actual.first;
+    winds(t,wind);
+    if(finished && hit) light(t);
+    const px=finished?(reduced?32:min(32,from+V*(actual.duration+effect))):flying?start+V*flight:start;
+    const [sx,sy]=proj(px,px<-15||px>22?sea:0,0);
+    spot(sx,sy,19,4,0x123a64,.21);
+    spot(sx,sy,8,8,0x15385b,.17);
+    if(!dropped){
+      for(let i=0;i<7;i++){
+        const distance=(i*2+7*t)%14;
+        const [x,y]=proj(px-11.9-distance,height+4.39+.28*sin(distance*.74),0);
+        spot(x,y,3+distance*.35,1.54+distance*.21,0xfff9e4,.78-distance*.052);
+      }
+    }
+    const [rx,ry]=proj(from,level+height,0);
+    const [,base]=proj(from,from<-15?sea:.2,0);
+    if(!dropped) {
+      for(let y=ry+7;y<base;y+=7) {
+        stipple(rx,y,3,0x428596);stipple(rx,y,2,0xffffff);
+      }
+      for(let x=px+9;x<from-1;x+=1.4){
+        const [u,v]=proj(x,level+height,0);
+        stipple(u,v,2,0xfffbe0);
+      }
+      stipple(rx,base,5,0x173853);stipple(rx,base,3,0xfff6d1);
+    }
+    if(cal||guide||finished) forecast(model);
+    if(cal||dropped) measured(actual,cal?actual.duration:since);
+    stipple(rx,ry,10,0x293e58);stipple(rx,ry,7,0xff8b29);stipple(rx,ry,3,0xfff9d5);
+    if(cal){
+      const [u,v]=point(actual,actual.duration);
+      stipple(u,v,9,0x523323);stipple(u,v,6,0xffdc49);stipple(u,v,2,0xfffddf);
+    }
+    if(finished && hit && effect<1.8 && !reduced) {
+      for(const [vx,vy,vz,color] of confetti) {
+        const up=vy*effect-10*effect**2;
+        if(up>=0)block(offset+vx*effect,up+.1,vz*effect,.54,.5,.45,color);
+      }
+    }
+    plane(px,t,height);
+    if(dropped) mail(from+actual.distance(since),level+actual.altitude(since),0);
+    ctx.putImageData(buffer,0,0);
+  }
+ }
+};
+
+</script>
+<script>
+// 2 号负责。距离用米，时间用秒，水平风速沿航向为正。
+// 这是教学用的线性阻力模型。试飞记录与预测使用同一个模型和不同的时间常数。
+globalThis.AeroPhysics = (() => {
+  "use strict";
+
+  const config = Object.freeze({
+    height: 20, speed: 14, gravity: 9.81, start: -42, tolerance: 1,
+    tauMin: 1, tauMax: 6, leadMin: 6, leadMax: 28
+  });
+  const { height, gravity, speed, start, tolerance } = config;
+  const sampleTau = 1.8;
+  const integral = (t, tau) => -tau * Math.expm1(-t / tau);
+  const lag = (t, tau) => t <= 0 ? 0 : t - integral(t, tau);
+
+  function fallTime(tau) {
+    // 解 h = g τ [t - τ (1 - exp(-t / τ))]，竖直初速度为 0。
+    let lo = 0, hi = 1;
+    while (gravity * tau * lag(hi, tau) < height) hi *= 2;
+    for (let i = 0; i < 48; i++) {
+      const mid = (lo + hi) / 2;
+      if (gravity * tau * lag(mid, tau) < height) lo = mid;
+      else hi = mid;
+    }
+    return (lo + hi) / 2;
+  }
+
+  // 换向时刻取自试飞记录，预测模型也使用同一时刻。
+  const switchTime = fallTime(sampleTau) / 2;
+  function trajectory(tau, first, second) {
+    const duration = fallTime(tau);
+    const distance = t => speed * integral(t, tau) + first * lag(t, tau)
+      + (second - first) * lag(t - switchTime, tau);
+    const altitude = t => Math.max(0, height - gravity * tau * lag(t, tau));
+    return Object.freeze({ duration, distance, altitude, range: distance(duration), first, second });
+  }
+
+  const baseline = trajectory(sampleTau, 0, 0);
+  const defaults = Object.freeze({ stage: 0, tau: 5, lead: Math.round(baseline.range * 10) / 10, reverse: false });
+  function solve({stage, tau, lead, reverse}) {
+    if (![0, 1, 2].includes(stage) || typeof reverse !== "boolean" ||
+        !Number.isFinite(tau) || tau < config.tauMin || tau > config.tauMax ||
+        !Number.isFinite(lead) || lead < config.leadMin || lead > config.leadMax) {
+      throw new RangeError("检查关卡、时间常数、投放距离和风向。");
+    }
+    const first = stage === 0 ? 0 : stage === 1 ? -4 : reverse ? -6 : 6;
+    const second = stage === 2 ? -first : first;
+    const actual = trajectory(sampleTau, first, second);
+    const model = trajectory(tau, first, second);
+    const from = stage === 0 ? -baseline.range : -lead;
+    const offset = actual.range + from;
+    return Object.freeze({
+      config, stage, tau, lead, reverse, model, actual, baseline, switchTime, from,
+      release: (from - start) / speed, offset, hit: Math.abs(offset) <= tolerance
+    });
+  }
+
+  return Object.freeze({ defaults, solve });
+})();
+
+</script>
+<script>
+// 3 号负责。本地规则助教，可离线演示。只读快照，不修改飞行结果。
+globalThis.AeroCoach = {
+  advise({ trial, phase, guide }) {
+    const { stage, actual, model, baseline, offset, hit, reverse, switchTime } = trial;
+    const metres = value => Math.abs(value).toFixed(2) + " 米";
+    const error = model.range - actual.range;
+    if (stage === 0) {
+      if (Math.abs(error) < 0.05) {
+        return "两条轨迹重合了。保持这个时间常数试一次逆风投递，看看你能否把误差控制在 1 米内。";
+      }
+      const more = error > 0;
+      return "模型比试飞记录" + (more ? "多飞了 " : "少飞了 ") + metres(error) +
+        "。试着" + (more ? "减小" : "增大") + "时间常数 τ，让蓝色预测线贴近黄色记录点。";
+    }
+    if (phase === "fly") {
+      return stage === 1
+        ? "留意飞机和邮包的距离。飞机保持地速，邮包离开飞机后会受到空气阻力。"
+        : "投放后约 " + switchTime.toFixed(2) + " 秒风向会反转。观察邮包速度改变的过程。";
+    }
+    if (phase === "result") {
+      if (Math.abs(error) > 1) {
+        return "预测和实测相差 " + metres(error) + "。回到无风标定，先修正时间常数，再用同一组风做验证。";
+      }
+      if (!hit) {
+        return (offset > 0 ? "飞过靶心 " : "距靶心还差 ") + metres(offset) +
+          "。模型与实测接近，把提前距离" + (offset > 0 ? "调大" : "调小") + "再试。";
+      }
+      if (stage === 1) {
+        return "灯塔亮了！逆风让邮包比无风时少飞 " + metres(actual.range - baseline.range) +
+          "。接下来试试两段等时、反向的风。";
+      }
+      return "比无风时" + (reverse ? "少飞 " : "多飞 ") + metres(actual.range - baseline.range) +
+        "。先吹的风更早改变速度，影响位移的时间也更长。交换顺序再验证一次。";
+    }
+    if (guide) {
+      return "蓝色十字是模型预测的落点。移动投放位置，让它对准靶心。试飞后再检查模型是否准确。";
+    }
+    return stage === 1
+      ? "逆风会怎样改变邮包的水平位移？参考无风记录选一个提前距离，也可以打开预测轨迹。"
+      : "两段风大小相等、方向相反、持续时间相同。你猜它们对落点的影响会抵消吗？";
+  }
+};
+
+</script>
+<script>
+// 4 号负责。只有这里改页面状态，另外三个模块只读取输入并返回结果。
+(() => {
+  "use strict";
+  const el = id => document.getElementById(id);
+  const stages = [...document.querySelectorAll("[data-stage]")];
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const { solve, defaults } = globalThis.AeroPhysics;
+  const draw = globalThis.AeroScene.create(el("sky"));
+  const input = { ...defaults };
+  const view = { trial: solve(input), phase: "plan", guide: false, reduced: reduced.matches,
+    flight: 0, effect: 0, clock: 0 };
+
+  const fixed = n => n.toFixed(2);
+  const metres = n => fixed(n) + " m";
+  const seconds = n => fixed(n) + " s";
+  const text = (id, value) => { el(id).textContent = value; };
+  const flying = () => view.phase === "fly";
+  const finished = () => view.phase === "result";
+
+  function windLabel() {
+    const {stage, reverse, actual, release, switchTime} = view.trial;
+    if (!stage) return "无风试飞";
+    if (stage === 1) return "← 逆风 " + Math.abs(actual.first) + " m/s";
+    if (!flying() || view.flight < release) {
+      return (reverse ? "先逆后顺" : "先顺后逆") + " · " + Math.abs(actual.first) + " m/s";
+    }
+    const early = view.flight - release < switchTime;
+    const wind = early ? actual.first : actual.second;
+    return (early ? "前半段" : "后半段") + (wind < 0 ? " ← 逆风 " : " → 顺风 ") + Math.abs(wind) + " m/s";
+  }
+
+  function render() {
+    const {stage, model, actual, config, hit, offset, baseline, switchTime} = view.trial;
+    const cal = stage === 0;
+    const done = finished();
+    const busy = flying();
+    const series = cal || done ? actual : baseline;
+    const showModel = cal || done || view.guide;
+    const error = Math.abs(cal ? model.range - baseline.range : offset);
+    const matched = cal ? error < .05 : hit;
+    const target = "目标误差不超过 " + config.tolerance + " 米。";
+    stages.forEach((button, i) => {
+      button.setAttribute("aria-pressed", String(stage === i));
+      button.disabled = busy;
+    });
+    text("channel", "FLIGHT LAB / 0" + (stage + 1));
+    text("title", ["校准邮包模型", "点亮岛上灯塔", "风向反转实验"][stage]);
+    text("task", [
+      "调整阻力时间常数，让模型预测的下落时间和水平位移与试飞记录吻合。",
+      "选择提前投放的距离，让邮包落在红白靶心。" + target,
+      "顺风和逆风各吹 " + fixed(switchTime) + " 秒，落点会变吗？" + target
+    ][stage]);
+    text("height", "高度 " + config.height + " m");
+    text("velocity", "地速 " + config.speed + " m/s");
+    text("wind", windLabel());
+    text("recordLabel", cal ? "试飞记录" : done ? "本次实测" : "无风参考");
+    text("time", seconds(series.duration));
+    text("distance", metres(series.range));
+    text("modelTime", showModel ? seconds(model.duration) : "—");
+    text("modelDistance", showModel ? metres(model.range) : "—");
+    text("paramName", cal ? "阻力时间常数 τ" : "提前投放距离");
+    const [min, max, unit, value] = cal
+      ? [config.tauMin, config.tauMax, " s", input.tau]
+      : [config.leadMin, config.leadMax, " m", input.lead];
+    text("min", min + unit);
+    text("max", max + unit);
+    text("value", value.toFixed(1) + unit);
+    const range = el("param");
+    range.min = min;
+    range.max = max;
+    if (range.valueAsNumber !== value) range.value = value;
+    range.setAttribute("aria-valuetext", value.toFixed(1) + (cal ? " 秒" : " 米"));
+    range.disabled = busy;
+    el("hint").hidden = cal || done;
+    el("guide").checked = view.guide;
+    el("guide").disabled = busy;
+    el("result").dataset.ok = String((cal || done) && matched);
+    const summary = cal ? (matched ? "已对齐" : "位移误差") + " · " + metres(error)
+      : busy ? "正在飞越灯塔岛" : !done ? "τ = " + input.tau.toFixed(1) + " s"
+      : (hit ? "命中" : "未命中") + " · 靶心误差 " + metres(error);
+    text("result", summary);
+    text("advice", globalThis.AeroCoach.advise(view));
+    const next = stage === 1 ? "进入变风挑战" : "对调风向";
+    el("go").disabled = busy;
+    el("go").querySelector("span").textContent = cal ? "进入逆风验证" : busy ? "试飞中…"
+      : done ? (hit ? next : "重新试投") : "执行投放";
+    draw(view);
+  }
+
+  function setup() {
+    view.phase = "plan";
+    view.flight = view.effect = 0;
+    view.trial = solve(input);
+    render();
+  }
+  function enter(stage, reverse = false) {
+    Object.assign(input, { stage, reverse, lead: defaults.lead });
+    view.guide = false;
+    setup();
+  }
+  stages.forEach((button, i) => button.addEventListener("click", () => {
+    if (!flying() && input.stage !== i) enter(i);
+  }));
+  el("param").addEventListener("input", e => {
+    input[input.stage === 0 ? "tau" : "lead"] = e.target.valueAsNumber;
+    setup();
+  });
+  el("guide").addEventListener("change", e => { view.guide = e.target.checked; render(); });
+  el("restart").addEventListener("click", () => { Object.assign(input, defaults); enter(0); });
+  el("go").addEventListener("click", () => {
+    if (flying()) return;
+    if (!input.stage) return enter(1);
+    if (finished() && view.trial.hit) return enter(2, input.stage === 2 && !input.reverse);
+    last = performance.now();
+    view.phase = "fly";
+    view.flight = view.effect = 0;
+    render();
+  });
+
+  // 隐藏页面暂停试飞，恢复后从同一模拟时刻继续。
+  let last = performance.now();
+  function animate(now) {
+    requestAnimationFrame(animate);
+    if (document.hidden) return;
+    view.reduced = reduced.matches;
+    const busy = flying() || (finished() && view.effect < 1.8 && !view.reduced);
+    if (!busy && (view.reduced || now - last < 70)) return;
+    if (now - last < 13) return;
+    const delta = Math.min(.1, (now - last) / 1000);
+    last = now;
+    view.clock += delta;
+    if (flying()) {
+      view.flight += delta;
+      const label = windLabel();
+      if (el("wind").textContent !== label) text("wind", label);
+      if (view.reduced || view.flight >= view.trial.release + view.trial.actual.duration) {
+        view.phase = "result";
+        render();
+        return;
+      }
+    } else if (finished()) view.effect += delta;
+    draw(view);
+  }
+  document.addEventListener("visibilitychange", () => { last = performance.now(); });
+  render();
+  requestAnimationFrame(animate);
+})();
+
+</script>
+</body>
+</html>
