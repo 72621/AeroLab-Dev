@@ -1,3 +1,4 @@
+import { trial } from '../rocket/brakeLab'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { initial, step, manual, pilot, grade } from '../rocket/landing'
@@ -72,4 +73,11 @@ test('fuel monotonic under pilot', () => {
   const g = grade(s)
   assert.equal(typeof g.label, 'string')
   assert.equal(typeof g.score, 'number')
+})
+
+test('反推时机实验：过早耗尽燃料，过晚来不及减速', () => {
+  const [early, mid, late] = [60, 24, 10].map(trial)
+  assert.ok(early.emptyAt > 0 && early.impact > 7)
+  assert.ok(mid.spent < early.spent && mid.impact < 3)
+  assert.ok(late.impact > 7 && late.spent < mid.spent)
 })

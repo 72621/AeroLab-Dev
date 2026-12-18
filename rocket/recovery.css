@@ -590,3 +590,23 @@
   text-shadow: none;
   color: #ffdc66;
 }
+
+.return-game .brake-lab > div {
+  display: flex;
+  gap: 6px;
+  margin: 12px 0;
+}
+.return-game .brake-lab button {
+  flex: 1;
+  background: white;
+  border: 1px solid #80adbf;
+  border-radius: 6px;
+  min-height: 36px;
+}
+.return-game .brake-lab button[aria-pressed='true'] {
+  background: #ffcf58;
+  border-color: #183752;
+}
+.return-game .brake-lab strong {
+  color: #116786;
+}

@@ -1,3 +1,4 @@
+import { trial } from './brakeLab'
 import { missions } from '../physics/flight'
 import { useEffect, useRef, useState } from 'react'
 import { Ocean } from './Ocean'
@@ -75,17 +76,78 @@ function Debrief({ human, controller }: { human: State; controller: State }) {
     </div>
   )
 }
-const tip = (s: State, done: boolean, auto: boolean) => {
+const experiments = [60, 24, 10].map(trial)
+function BrakeLab() {
+  const [pick, choose] = useState<number>()
+  const run = experiments.find((v) => v.height === pick)
+  return (
+    <div className="landing-advice brake-lab">
+      <b>反推越早，落地就越轻吗？</b>
+      <p>从同一高度下落，只改变开始按住反推的时机。猜一猜，哪个方案落地最慢？</p>
+      <div>
+        {experiments.map((e) => (
+          <button key={e.height} aria-pressed={e === run} onClick={() => choose(e.height)}>
+            {e.height} m
+          </button>
+        ))}
+      </div>
+      {run ? (
+        <>
+          <strong>
+            {run.label} · 触地 {run.impact.toFixed(1)} m/s · 耗油 {Math.round(run.spent)}%
+          </strong>
+          <p>
+            {run.emptyAt > 0
+              ? '太早减速，火箭要用更长时间对抗重力。离甲板还有 ' +
+                run.emptyAt.toFixed(1) +
+                ' m 就耗尽了燃料，随后又加速下落。'
+              : run.impact > 3
+                ? '开始反推时还在以 ' +
+                  run.entry.toFixed(1) +
+                  ' m/s 下落。推力能改变加速度，速度却需要时间才能降下来。剩下的高度太短了。'
+                : '反推让合力朝上，火箭仍在下落，但下降速度从 ' +
+                  run.entry.toFixed(1) +
+                  ' 降到 ' +
+                  run.impact.toFixed(1) +
+                  ' m/s。低速辅助随后减小推力，避免反向升空。'}
+          </p>
+        </>
+      ) : (
+        <p>选择高度查看模拟结果。三次试验都不左右转向。</p>
+      )}
+    </div>
+  )
+}
+const tip = (s: State, done: boolean, auto: boolean, first: number | null) => {
   if (done) {
+    if (first === null)
+      return (
+        '本次没有反推。重力让火箭加速下落，触地时速度达到 ' +
+        (-s.vy).toFixed(1) +
+        ' m/s。试试在 24 m 按住空格，比较触地速度。'
+      )
     if (Math.abs(s.x) > 8) return '落点超出安全区。反推时短按 A 或 D 修正横向漂移，接近中心时提前回正。'
     if (s.fuel === 0) return '燃料提前耗尽。过早减速会延长悬空时间，让火箭消耗更多燃料。'
     if (-s.vy > 3) return '触地时仍然太快。反推需要时间抵消向下的速度，下次提前一点开始减速。'
     if (Math.abs(s.angle) > 8 || Math.abs(s.vx) > 2)
       return '着陆时横移过快或倾角太大。倾斜会把部分推力分给水平方向，落地前要回正。'
-    return '速度和姿态都在安全范围内。再试一次，看看能否用更少的燃料落在中心。'
+    return (
+      '从 ' +
+      first.toFixed(1) +
+      ' m 开始反推，触地下降速度为 ' +
+      (-s.vy).toFixed(1) +
+      ' m/s。低速时减小推力，让向上的力与重力接近平衡，就能保持缓降。'
+    )
   }
   if (auto) return '控制器持续比较实际速度与目标速度。越接近甲板，目标下降速度越低，同时向中心修正偏移。'
   if (s.fuel <= 0) return '燃料已耗尽，本轮将自由下降。'
+  if (Math.abs(s.angle) > 5 && s.power > 0)
+    return '倾斜让推力的一部分转向水平方向。它能修正偏移，也会削弱竖直方向的减速效果。'
+  if (Math.abs(s.power - .28)<.001) return '微推只能抵消一部分重力。观察下降速度，推力向上并不保证火箭立即减速，关键是合力方向。'
+  if (s.power > 0)
+    return -s.vy > 2
+      ? '反推使合力向上，火箭仍向下运动，下降速度正在减小。重力一直存在，松开反推后速度会再次增大。'
+      : '低速辅助正在减小反推，使合力接近零。加速度接近零时，火箭会保持当前速度缓慢下降。'
   if (s.y > 24) return '先让火箭下降。高度降到 24 m 附近时按住 W 或空格，低速辅助会自动收小推力。'
   return '按住反推减速。A、D 控制倾斜，S 切换微推。观察下降速度，争取低于 3 m/s。'
 }
@@ -96,6 +158,7 @@ export function Recovery({ back }: { back: () => void }) {
   const [scores, save] = useState<Partial<Record<Mode, State>>>({})
   const keys = useRef(new Set<string>())
   const current = useRef(state)
+  const first = useRef<number | null>(null)
   const sky = useRef<HTMLDivElement>(null)
   const [zoom, setZoom] = useState(1)
   const done = phase === 'done',
@@ -105,6 +168,7 @@ export function Recovery({ back }: { back: () => void }) {
   const result = grade(state)
   function start(next: Mode) {
     keys.current.clear()
+    first.current = null
     current.current = initial()
     draw(current.current)
     setMode(next)
@@ -249,33 +313,40 @@ export function Recovery({ back }: { back: () => void }) {
           <span>回收燃料　{Math.round(state.fuel)}%</span>
           <progress max={100} value={state.fuel} />
         </div>
-        <div className="landing-advice">
-          <b>{done ? '着陆复盘' : auto ? '反馈控制' : '什么时候反推？'}</b>
-          <p>{tip(state, done, auto)}</p>
-        </div>
-        <table className="landing-scores">
-          <thead>
-            <tr>
-              <th>同场对照</th>
-              <th>耗油</th>
-              <th>偏移</th>
-              <th>得分</th>
-            </tr>
-          </thead>
-          <tbody>
-            {modes.map((k) => {
-              const v = scores[k]
-              return (
-                <tr key={k}>
-                  <th>{k === 'auto' ? '自动' : '手动'}</th>
-                  <td>{v ? Math.round(100 - v.fuel) + '%' : '—'}</td>
-                  <td>{v ? Math.abs(v.x).toFixed(1) + ' m' : '—'}</td>
-                  <td>{v ? grade(v).score : '—'}</td>
+        {phase === 'ready' ? (
+          <BrakeLab />
+        ) : (
+          <>
+            <div className="landing-advice">
+              <b>{done ? '着陆复盘' : auto ? '反馈控制' : '什么时候反推？'}</b>
+              <p>{tip(state, done, auto, first.current)}</p>
+            {done&&<button className="return-link" onClick={()=>{current.current=initial();draw(current.current);setMode('manual');setPhase('ready')}}>回看反推实验 →</button>}
+            </div>
+            <table className="landing-scores">
+              <thead>
+                <tr>
+                  <th>同场对照</th>
+                  <th>耗油</th>
+                  <th>偏移</th>
+                  <th>得分</th>
                 </tr>
-              )
-            })}
-          </tbody>
-        </table>
+              </thead>
+              <tbody>
+                {modes.map((k) => {
+                  const v = scores[k]
+                  return (
+                    <tr key={k}>
+                      <th>{k === 'auto' ? '自动' : '手动'}</th>
+                      <td>{v ? Math.round(100 - v.fuel) + '%' : '—'}</td>
+                      <td>{v ? Math.abs(v.x).toFixed(1) + ' m' : '—'}</td>
+                      <td>{v ? grade(v).score : '—'}</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </>
+        )}
         {done && scores.manual && scores.auto ? (
           <Debrief human={scores.manual} controller={scores.auto} />
         ) : (
