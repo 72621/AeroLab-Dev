@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react'
+import type { MutableRefObject } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as T from 'three'
 import type { SceneProps } from '../shared/types'
@@ -24,13 +25,14 @@ function Batch({mesh}:{mesh:T.InstancedMesh}) {
 }
 
 export function Plane({area,color=orange,incidence=0,rotor,power=125,paused=false}:{
-  area:number;color?:string;incidence?:number;rotor?:number;power?:number;paused?:boolean
+  area:number;color?:string;incidence?:number;rotor?: number | MutableRefObject<number>;power?:number;paused?:boolean
 }) {
   const mesh=useMemo(()=>makePlane(area,color,incidence),[area,color,incidence])
   const blades=useRef<T.Group>(null)
   useFrame((_,dt)=>{
     if(blades.current&&!paused){
-      blades.current.rotation.x=rotor??(blades.current.rotation.x+dt*(5+power*.052))
+      const rotorNow=typeof rotor==='number'?rotor:rotor?.current
+    blades.current.rotation.x=rotorNow??(blades.current.rotation.x+dt*(5+power*.052))
     }
   })
   return <>
@@ -152,37 +154,55 @@ export function WindTunnel({design,windSpeed}:SceneProps) {
 }
 
 function Track({pose,color}:{pose:Pose;color:string}){
-  const {flight,sample,z}=pose
-  // 在预采样轨迹尾部插入此刻的位置，拖回起点时不保留未来轨迹。
-  const path=useMemo(()=>{
+  // 线几何与材质只建一次，避免手动模式下每帧换 Flight 引用导致反复分配/销毁。
+  const line=useMemo(()=>{
     const geo=new T.BufferGeometry()
-    const attr=new T.BufferAttribute(new Float32Array((flight.samples.length+1)*3),3)
+    const attr=new T.BufferAttribute(new Float32Array(2048*3),3)
     geo.setAttribute('position',attr.setUsage(T.DynamicDrawUsage))
-    const line=new T.Line(geo,new T.LineBasicMaterial({color,toneMapped:false}))
-    line.frustumCulled=false
-    return line
-  },[flight,color])
-  useEffect(()=>()=>{path.geometry.dispose();path.material.dispose()},[path])
+    const l=new T.Line(geo,new T.LineBasicMaterial({color,toneMapped:false}))
+    l.frustumCulled=false
+    return l
+  },[color])
+  const pillar=useRef<T.Mesh>(null)
+  useEffect(()=>()=>{line.geometry.dispose();line.material.dispose()},[line])
   useFrame(()=>{
-    if(path.userData.time===sample.t && path.userData.z===z)return
-    const attr=path.geometry.attributes.position
+    const attr=line.geometry.attributes.position as T.BufferAttribute
     let n=0
-    for(const p of flight.samples) {
-      if(p.t>=sample.t)break
-      attr.setXYZ(n++,p.x,p.height+deckY+.1,z)
+    for(const sp of pose.flight.samples){
+      if(sp.t>=pose.sample.t)break
+      attr.setXYZ(n++,sp.x,sp.height+deckY+.1,pose.z)
     }
-    attr.setXYZ(n++,sample.x,sample.height+deckY+.1,z)
-    path.geometry.setDrawRange(0,n)
+    attr.setXYZ(n++,pose.sample.x,pose.sample.height+deckY+.1,pose.z)
+    line.geometry.setDrawRange(0,n)
     attr.needsUpdate=true
-    path.userData.time=sample.t
-    path.userData.z=z
+    if(pillar.current){
+      const h=pose.sample.height
+      pillar.current.visible=h>.1
+      pillar.current.position.set(pose.sample.x,deckY+h/2,pose.z)
+      pillar.current.scale.y=h
+    }
   })
   return <>
-    <primitive object={path}/>
-    {sample.height>.1&&<mesh position={[sample.x,deckY+sample.height/2,z]} scale-y={sample.height}>
+    <primitive object={line}/>
+    <mesh ref={pillar} position={[pose.sample.x,deckY+pose.sample.height/2,pose.z]} scale-y={pose.sample.height}>
       <boxGeometry args={[.062,1,.062]}/><meshBasicMaterial color={color} transparent opacity={.65}/>
-    </mesh>}
+    </mesh>
   </>
+}
+
+function Aircraft({pose,color}:{pose:Pose;color:string}){
+  const group=useRef<T.Group>(null)
+  const rotorRef=useRef<number>(pose.rotor)
+  useFrame(()=>{
+    const g=group.current
+    if(!g)return
+    g.position.set(pose.sample.x,pose.y,pose.z)
+    g.rotation.z=pose.pitch
+    rotorRef.current=pose.rotor
+  })
+  return <group ref={group} position={[pose.sample.x,pose.y,pose.z]} rotation-z={pose.pitch}>
+    <Plane color={color} area={pose.flight.design.area} rotor={rotorRef}/>
+  </group>
 }
 
 export function Airstrip({obstacle,planes}:{obstacle:number;planes:Pose[]}){
@@ -207,9 +227,7 @@ export function Airstrip({obstacle,planes}:{obstacle:number;planes:Pose[]}){
     <group visible={obstacle>0}><Batch mesh={gate}/></group>
     {planes.map((p,i)=><group key={i}>
       <Track pose={p} color={i?'#0075f6':'#ff6a18'}/>
-      <group position={[p.sample.x,p.y,p.z]} rotation-z={p.pitch}>
-        <Plane color={i?blue:orange} area={p.flight.design.area} rotor={p.rotor}/>
-      </group>
+      <Aircraft pose={p} color={i?blue:orange}/>
     </group>)}
   </>
 }

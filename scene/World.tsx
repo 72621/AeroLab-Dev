@@ -121,17 +121,21 @@ function TunnelLegend({alpha}:{alpha:number}){
   </div>
 }
 
-export function World(props:SceneProps & {onLesson?:(id:ExhibitId)=>void}) {
-  const {mode,resetView,onNavigate,design,primary,comparison,time}=props
+export function World(props:SceneProps & {onLesson?:(id:ExhibitId)=>void;live?:{current:Pose|null}}) {
+  const {mode,resetView,onNavigate,design,primary,comparison,time,live}=props
   const el=useRef<HTMLDivElement>(null)
   const rig=useRef<View>({...home[mode]})
   const labels=useRef<(HTMLElement|null)[]>([])
   const fingers=useRef(new Map<number,{x:number;y:number}>())
   const [supported]=useState(()=>!!document.createElement('canvas').getContext('webgl2'))
   const [hit,setHit]=useState<ExhibitId|null>(null)
-  const planes=useMemo(()=>mode!=='flight'?[]:comparison?
-    [poseAt(primary,time,1),poseAt(comparison,time,-1)]:[poseAt(primary,time,0)],
-    [mode,primary,comparison,time])
+  const planes=useMemo<Pose[]>(()=>{
+    if(mode!=='flight')return []
+    if(live?.current)return [live.current]
+    return comparison
+      ?[poseAt(primary,time,1),poseAt(comparison,time,-1)]
+      :[poseAt(primary,time,0)]
+  },[mode,primary,comparison,time,live])
   function reset(){rig.current={...home[mode]}}
   function zoom(factor:number){
     const v=rig.current
