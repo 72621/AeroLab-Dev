@@ -2,6 +2,8 @@
 
 在一座 3D 像素机场里，调整飞机、观察失速，再用橙蓝两架飞机做对照试验。
 
+这里是四人协作的私有开发仓库 `AeroLab-Dev`。日常工作从各自的分支合入 `main`。12 月 20 日由队长在比赛仓库 `AeroLab` 提交验收后的版本，说明赛前复用内容和现场改动。
+
 **[四人分工与交付时间](./四人分工.md)**　·　[队长验收清单和 120 秒答辩稿](./docs/tasks/D-captain.md)　·　[双机效果图](./docs/comparison.png)
 
 | 负责人 | 个人任务卡 | 工作分支 | 目录 |
@@ -25,8 +27,8 @@
 推荐 Node.js 22.12 以上和支持 WebGL 2 的浏览器。队友先接受队长的仓库邀请。没有本地副本时，在工作目录运行以下命令。
 
 ```sh
-git clone https://github.com/72621/AeroLab.git
-cd AeroLab
+git clone https://github.com/72621/AeroLab-Dev.git
+cd AeroLab-Dev
 npm ci
 npm run dev
 ```
