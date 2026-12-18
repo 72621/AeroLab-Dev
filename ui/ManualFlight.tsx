@@ -5,8 +5,8 @@ import { criticalAngle, totalMass } from '../physics/flight'
 import { World } from '../scene/World'
 import type { Design, Flight, Mission } from '../shared/types'
 
-// 界面刷新率：物理每帧都跑，React 只刷 ~30fps（3D 位置靠 0.1s 遥测插值，不会卡顿）。
-const PAINT_MS = 33
+// 界面刷新率：物理每帧都跑，React 刷 60fps 保证操控跟手。
+const PAINT_MS = 16
 
 export default function ManualFlight({ mission, design, wind = 0 }: { mission: Mission; design: Design; wind?: number }) {
   const engineRef = useRef<Engine | null>(null)
