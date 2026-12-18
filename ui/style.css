@@ -221,3 +221,14 @@ form input { min-width: 0; flex: 1; border-radius: 8px; padding: 11px; border: 1
   .history { white-space: normal }
   .hud>i { display: none }
 }
+
+/* 学习工坊：失速曲线小图与课时卡片 */
+.lesson { background: #fff; border: 1px solid #dbe6ea; border-radius: 10px; padding: 12px 14px; margin: 4px 0 14px }
+.lesson h2 { font-size: 14px; margin: 0 0 6px; color: var(--ink) }
+.lesson p { margin: 0 0 8px; font-size: 13px; color: var(--muted); line-height: 1.6 }
+.curve { display: flex; align-items: flex-end; gap: 4px; height: 58px; padding: 2px 2px 0; border-bottom: 2px solid #b9ccd4; margin: 4px 0 8px }
+.curve i { flex: 1; display: block; background: #7cc4de; border-radius: 3px 3px 0 0; min-height: 4px }
+.curve i.stall { background: #e8905a }
+.curve i.on { background: #1c83b1; box-shadow: 0 0 0 2px #fff inset }
+.curve i.on.stall { background: #d24d2a }
+@media(max-width:390px) { .curve { gap: 2px } }

@@ -262,7 +262,16 @@ function App(){
               <Readout label="失速阈值" value={criticalAngle+'°'}/><Readout label="当前迎角" value={design.alpha+'°'}/>
               <Readout label="升力系数" value={calibrated.cl.toFixed(3)}/><Readout label="当前状态" value={calibrated.stalled?'失速':'附着流'}/>
             </div>
-            <p className="tip">迎角超过 {criticalAngle}° 后气流分离，升力系数下降；每次只改一个参数，才能看清它的影响。</p>
+            <div className="lesson">
+              <h2>第一课 · 失速与迎角 ({design.alpha}° / 阈值 {criticalAngle}°)</h2>
+              <p>升力系数峰值出现在 {criticalAngle}°；迎角超过它后气流分离，升力系数开始下降，这就是失速。</p>
+              <div className="curve">
+                {Array.from({length:13},(_,i)=>{const a=i*2, cl=tunnel(design,a).cl
+                  return <i key={i} className={(a===design.alpha?'on ':'')+(a>criticalAngle?'stall':'')}
+                    style={{height:Math.round(cl*46)+'px'}} title={`${a}° · Cl ${cl.toFixed(3)}`}/>})}
+              </div>
+              <p className="tip">每次只改一个参数，才能看清它的影响。曲线：迎角 0–24°，柱高为升力系数 Cl。</p>
+            </div>
             <div className="buttons"><button className="secondary" onClick={()=>navigate('tunnel')}>进风洞验证</button>
             <button className="primary" onClick={()=>navigate('workshop')}>回工坊改装<Icon k="arrow"/></button></div>
           </>}
