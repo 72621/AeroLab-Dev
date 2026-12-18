@@ -212,8 +212,11 @@ form input { min-width: 0; flex: 1; border-radius: 8px; padding: 11px; border: 1
   .timeline output { font-size: 12px }
   .dialog-body { padding: 14px }
 }
-@media(max-width:380px) {
+@media(max-width:420px) {
   nav .icon { display: none }
+  nav button { font-size: 12px; padding-inline: 0 }
+}
+@media(max-width:380px) {
   .pin span { display: none }
   .history { white-space: normal }
   .hud>i { display: none }
