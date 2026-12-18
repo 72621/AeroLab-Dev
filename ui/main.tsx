@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { World } from '../scene/World'
 import { atTime, constrain, criticalAngle, keys, missions, ranges, simulate, totalMass, tunnel } from '../physics/flight'
-import { ask, changes, diagnose, suggest } from '../coach/mentor'
+import { ask, changes, diagnose, historyLimit, suggest } from '../coach/mentor'
 import type { Answer } from '../coach/mentor'
 import type { Design, Flight, Mode } from '../shared/types'
 import { Chart } from './Chart'
@@ -76,9 +76,13 @@ function App(){
   const [stored,setStored]=useState(true)
   const [enabled,setEnabled]=useState(false)
   const [dialog,setDialog]=useState<'archive'|'mentor'|null>(null)
-  const [answer,setAnswer]=useState<Answer>()
+  const [turns,setTurns]=useState<(Answer & {question:string})[]>([])
+  const answer=turns.at(-1)
+  const transcript=useRef<HTMLDivElement>(null)
+  const latest=useRef<HTMLDivElement>(null)
   const [question,setQuestion]=useState('')
-  const [busy,setBusy]=useState(false)
+  const [pending,setPending]=useState('')
+  const busy=!!pending
   const modal=useRef<HTMLDialogElement>(null)
   const request=useRef(0)
   const primary=useMemo(()=>simulate(design,mission),[design,mission])
@@ -100,6 +104,10 @@ function App(){
     if(!dialog && modal.current?.open)modal.current?.close()
   },[dialog])
   useEffect(()=>{
+    if(dialog==='mentor' && transcript.current && latest.current)
+      transcript.current.scrollTop=latest.current.offsetTop
+  },[dialog,turns,pending])
+  useEffect(()=>{
     if(!play||dialog)return
     let last=performance.now(),id=0
     function frame(now:number){
@@ -114,7 +122,7 @@ function App(){
   useEffect(()=>{if(final)setPlay(false)},[final])
   function resetAnswer(){
     request.current++
-    setBusy(false);setAnswer(undefined);setQuestion('')
+    setPending('');setTurns([]);setQuestion('')
   }
   function clearTrial(){
     setCompare(undefined);setTime(0);setPlay(false);setHome(v=>v+1)
@@ -148,9 +156,12 @@ function App(){
   async function send(q:string){
     if(busy||!q.trim())return
     const token=++request.current
-    setQuestion(q);setBusy(true)
-    const result=await ask(q,primary,mission,enabled)
-    if(token===request.current){setAnswer(result);setBusy(false)}
+    setQuestion('');setPending(q)
+    const result=await ask(q,primary,mission,enabled,turns)
+    if(token===request.current){
+      setTurns([...turns,{question:q,...result}].slice(-historyLimit))
+      setPending('')
+    }
   }
   function range(k:keyof Design){
     const r=ranges[k]
@@ -257,14 +268,24 @@ function App(){
             <span>{missions[r.task-1].name} · {r.b?'双机':'单机'}<small>{r.at}　{r.a.area} m²　{r.a.power} kW　{r.a.alpha}°</small></span>载入
           </button>)}
         </>:<>
-          <p className="target">{enabled?'发送问题会把问题和当前试飞参数交给已配置的模型。':'本地模式支持试飞分析、升力与失速问答，以及改装试算。'}</p>
-          <div className="prompts">{['分析这次试飞','为什么会失速？','把机翼面积改成 25 平方米','帮我优化设计'].map(q=>
+          <p className="target">{enabled
+            ? '提问时会向模型发送问题和最近 '+historyLimit+' 轮对话。复盘和改装时还会发送试飞参数。'
+            : '本地模式支持起飞、升力与失速问答，也能复盘和试算。'}</p>
+          <div className="prompts">{['飞机为什么能飞？','分析这次试飞','为什么会失速？','把机翼面积改成 25 平方米','帮我优化设计'].map(q=>
             <button key={q} disabled={busy} onClick={()=>send(q)}>{q}</button>
           )}</div>
-          <p className="answer" aria-live="polite">{busy?'正在试算…':answer?answer.source+' · '+answer.text:failure}</p>
+          <div className="conversation" ref={transcript} role="log" aria-label="导师对话">
+            {!answer&&!busy&&<p>想了解飞行原理，还是一起看看这次试飞？</p>}
+            {turns.map((turn,i)=><div key={i} ref={!busy&&i===turns.length-1?latest:null}>
+              <p className="asked">{turn.question}</p>
+              <p className={i===turns.length-1?'answer':'earlier'}>{turn.source} · {turn.text}</p>
+            </div>)}
+            {busy&&<div ref={latest}><p className="asked">{pending}</p><p>小鸥正在思考…</p></div>}
+          </div>
+          {answer&&<button className="clear-chat" onClick={resetAnswer}>清空对话</button>}
           {answer?.proposal&&!busy&&<button className="contrast" onClick={()=>launch(answer.proposal)}>与当前方案同屏试飞</button>}
           <form onSubmit={e=>{e.preventDefault();send(question)}}>
-            <input aria-label="问题" maxLength={400} value={question} onChange={e=>setQuestion(e.target.value)} placeholder="例如，把迎角调到 12 度"/>
+            <input aria-label="问题" maxLength={400} value={question} onChange={e=>setQuestion(e.target.value)} placeholder={answer?"继续追问…":"例如，飞机是怎么起飞的？"}/>
             <button className="primary" disabled={busy||!question.trim()}>发送</button>
           </form>
         </>}

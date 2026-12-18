@@ -1,56 +1,120 @@
-import type { Connect } from 'vite'
-import { constrain, missions, simulate } from '../physics/flight'
-import type {Design} from '../shared/types'
+import type { RequestListener } from 'node:http'
+import { constrain, criticalAngle, keys, missions, ranges, simulate } from '../physics/flight'
+import type { Design, Flight, Mission } from '../shared/types'
+import { changes, diagnose, historyLimit, intentOf, requestedDesign, trialText, type Turn } from './mentor'
 
-type Config = { url: string; key: string; model: string }
+type Config = { url?:string; key?:string; model?:string; timeoutMs?:number }
+const deepseekUrl = 'https://api.deepseek.com/chat/completions'
 
-// 仅由本地 Node 服务加载。浏览器不能读取密钥，模型只能调用下方的教学仿真。
-export function mentorApi(config:Config): Connect.NextHandleFunction {
+// 只允许把系统中的 DeepSeek 密钥发送到官方地址。自定义后端需独立完整配置。
+function resolveBackend(config:Config) {
+  const {url,key,model} = config
+  if (url || key || model) return url && key && model ? {url,key,model} : undefined
+  const secret = process.env.DEEPSEEK_API_KEY?.trim()
+  if (secret) return {url:deepseekUrl,key:secret,model:'deepseek-flash'}
+}
+
+function summary({design,reason,passed,liftoff,end,score}:Flight) {
+  return {design,reason,passed,liftoff,end,score}
+}
+
+function parseProposal(args:string, current:Design, mission:Mission, expected?:Design) {
+  const patch = JSON.parse(args)
+  if (!patch || typeof patch !== 'object' || Array.isArray(patch) || !Object.keys(patch).length)
+    throw new Error('empty tool arguments')
+  for (const k of Object.keys(patch)) {
+    if (!keys.includes(k as keyof Design) || !Number.isFinite(patch[k])) throw new Error('invalid field')
+  }
+  const next = constrain({...current,...patch}, mission)
+  // 明确指令以本地取整、限幅后的结果为准。自主建议必须在关卡范围内。
+  if (expected) {
+    if (changes(expected,next)) throw new Error('instruction mismatch')
+  } else if (keys.some(k => k in patch && (patch[k]<ranges[k].min ||
+    patch[k]>(k==='power' ? mission.powerCap : ranges[k].max)))) throw new Error('out of range')
+  return next
+}
+
+// 允许解释引用本次仿真的迎角和游戏临界值。距离、高度等结果统一由程序附上。
+function validExplanation(text:string, flight:Flight, trial?:Flight) {
+  const angles = [flight.design.alpha, criticalAngle, trial?.design.alpha]
+  const rest = text.normalize('NFKC').replace(/[+-]?\d+(?:\.\d+)?\s*[°度]/g,
+    token => angles.includes(parseFloat(token)) ? '' : token)
+  return text.length<=100 && !/\d|成功|失败|通过|未离地|离地距离|终点高度/.test(rest)
+}
+
+export function mentorApi(config:Config): RequestListener {
+  const backend = resolveBackend(config)
   return async (req,res) => {
-    const enabled=!!(config.key && config.url && config.model)
     const reply=(code:number,body:unknown)=>{
       res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'})
       res.end(JSON.stringify(body))
     }
-    if(req.method==='GET') return reply(200,{enabled})
-    if(!enabled) return reply(503,{enabled})
+    if(req.method==='GET') return reply(200,{enabled:!!backend})
+    if(!backend) return reply(503,{enabled:false})
     if(req.method!=='POST' || !req.headers['content-type']?.startsWith('application/json') ||
       (req.headers.origin && req.headers.origin!=='http://'+req.headers.host)) return reply(403,{})
     try{
       let payload=''
       req.setEncoding('utf8')
-      for await(const chunk of req){payload+=chunk;if(payload.length>5000)return reply(413,{})}
+      for await(const chunk of req){payload+=chunk;if(payload.length>32000)return reply(413,{})}
       const data=JSON.parse(payload)
       const mission=missions.find(m=>m.id===data.mission)
-      if(!mission || !data.design || typeof data.question!=='string' || data.question.length>500)return reply(400,{})
+      if(!mission || !keys.every(k=>Number.isFinite(data.design?.[k])) ||
+         typeof data.question!=='string' || !data.question.trim() || data.question.length>500) return reply(400,{})
       const design=constrain(data.design,mission)
-      const run=(params:Design)=>{
-        const {end,reason,liftoff,score,design}=simulate(params,mission)
-        return {end,reason,liftoff,score,design}
-      }
+      const history:Turn[]=data.history ?? []
+      if(!Array.isArray(history) || history.length>historyLimit || history.some(turn=>
+        typeof turn?.question!=='string' || turn.question.length>500 ||
+        typeof turn.text!=='string' || turn.text.length>1600)) return reply(400,{})
+      const intent=intentOf(data.question,design,mission)
+      const allowTrial=intent==='trial'
+      const flight=intent==='learn' ? undefined : simulate(design,mission)
+      const expected=allowTrial ? requestedDesign(data.question,design,mission) : undefined
+      const tutor='你是云端造物局的航空导师小鸥。用自然、易懂的中文回答航空和本游戏问题。结合对话理解追问，以最新问题为准。使用纯文本，区分教学设定与真实航空。'
+      const instruction=intent==='learn'
+        ? '直接回答所问的原理或概念，先说结论，再解释原因，可用比喻、数字或小实验。通常用两三小段，控制在220字内。讲解升力时，压力分布和气流向下偏转是同一作用的两种描述，不能相加，也避免等时到达的误解。举例优先用虚拟风洞，避免危险实验和实际飞行操作指导。不要使用 Markdown 标记。不要主动诊断或改装当前飞机，不编造试飞数据。'
+        : (allowTrial ? '调用一次 simulate_design，只传要改的字段，遵守 expected。' : '只分析当前飞机，禁止改装。')+
+          'area 为平方米，mass 为机身质量 kg，power 为 kW，alpha 为度。游戏超过'+criticalAngle+'度失速。只用一句简短中文解释物理原因，不写数字、成败结论或操作建议，程序会追加实测数据。例如：迎角过大使气流分离，升力随之下降。'
+      // 已明确的数值指令独立试算，避免把历史方案或试飞读数当成新参数。
+      const context=expected ? [] : history
       const messages:unknown[]=[
-        {role:'system',content:'你是云端造物局的教学导师。仅讨论这款游戏。以中文在100字内结合试飞数据回答。提出具体改装前先调用 simulate_design，基于返回值解释。area 为平方米，mass 为不含机翼和载荷的机身质量 kg，power 为 kW，alpha 为度，超过14度视作失速。'},
-        {role:'user',content:JSON.stringify({question:data.question,mission,flight:run(design)})}
+        {role:'system',content:tutor+instruction},
+        ...context.flatMap(turn=>[{role:'user',content:turn.question},{role:'assistant',content:turn.text}]),
+        {role:'user',content:flight ? JSON.stringify({question:data.question,mission,flight:summary(flight),expected}) : data.question}
       ]
-      const tools=[{type:'function',function:{name:'simulate_design',description:'调整一个或多个参数并进行同一关试飞',parameters:{
-        type:'object',additionalProperties:false,properties:{area:{type:'number'},mass:{type:'number'},power:{type:'number'},alpha:{type:'number'}}
+      const tools=[{type:'function',function:{name:'simulate_design',description:'按目标值进行同一关试飞',parameters:{
+        type:'object',additionalProperties:false,properties:Object.fromEntries(keys.map(k=>[k,{
+          type:'number',description:ranges[k].label+' '+ranges[k].unit,minimum:ranges[k].min,
+          maximum:k==='power' ? mission.powerCap : ranges[k].max
+        }]))
       }}}]
+      const signal=AbortSignal.timeout(config.timeoutMs ?? 14000)
       const request=async (allowTool:boolean)=>{
-        const r=await fetch(config.url,{method:'POST',headers:{Authorization:'Bearer '+config.key,'Content-Type':'application/json'},
-          body:JSON.stringify({model:config.model,messages,...(allowTool?{tools,parallel_tool_calls:false}:{})}),
-          signal:AbortSignal.timeout(8000)})
+        const r=await fetch(backend.url,{method:'POST',redirect:'error',signal,
+          headers:{Authorization:'Bearer '+backend.key,'Content-Type':'application/json'},
+          body:JSON.stringify({model:backend.model,messages,
+            ...(backend.url===deepseekUrl ? {thinking:{type:'disabled'}} : {}),
+            ...(allowTool ? {tools} : {})})})
         if(!r.ok)throw new Error('backend')
         return (await r.json()).choices[0].message
       }
-      let answer=await request(true)
-      let proposal:Design|undefined
-      if(answer.tool_calls?.length===1 && answer.tool_calls[0].function.name==='simulate_design'){
-        const call=answer.tool_calls[0]
-        proposal=constrain({...design,...JSON.parse(call.function.arguments)},mission)
-        messages.push(answer,{role:'tool',tool_call_id:call.id,content:JSON.stringify(run(proposal))})
+      let answer=await request(allowTrial)
+      let trial:Flight | undefined
+      if(answer.tool_calls?.length){
+        const [call]=answer.tool_calls
+        if(!allowTrial || answer.tool_calls.length!==1 || !call.id || call.function.name!=='simulate_design')
+          throw new Error('unexpected tool')
+        trial=simulate(parseProposal(call.function.arguments,design,mission,expected),mission)
+        messages.push(answer,{role:'tool',tool_call_id:call.id,content:JSON.stringify(summary(trial))})
         answer=await request(false)
-      }
-      reply(200,{text:answer.content,proposal})
+      } else if(allowTrial) throw new Error('missing trial')
+      const explanation=answer.content?.trim().replace(/\*\*([^*\n]+)\*\*/g,'$1')
+      if(answer.tool_calls?.length || !explanation || explanation.length>1500) throw new Error('invalid explanation')
+      if(flight && !validExplanation(explanation,flight,trial))
+        throw new Error('invalid flight summary')
+      const facts=trial ? trialText(design,trial) : flight ? diagnose(flight,mission) : ''
+      const proposal=trial && changes(design,trial.design) ? trial.design : undefined
+      reply(200,{text:explanation+(facts?' '+facts:''),proposal})
     }catch{reply(502,{error:'模型服务暂不可用'})}
   }
 }
