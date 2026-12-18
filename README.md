@@ -2,7 +2,9 @@
 
 在一座 3D 像素机场里，调整飞机、观察失速，再用橙蓝两架飞机做对照试验。
 
-这里是四人协作的私有开发仓库 `AeroLab-Dev`。日常工作从各自的分支合入 `main`。12 月 20 日由队长在比赛仓库 `AeroLab` 提交验收后的版本，说明赛前复用内容和现场改动。
+**队友从这里开始**　登录 GitHub，点 [Fork 到自己的账号](https://github.com/72621/AeroLab-Dev/fork)，只复制 `main` 即可。打开自己的副本开发，完成后向 `72621/AeroLab-Dev` 的 `main` 提交合并请求（PR）。无需向队长提供用户名或邮箱。
+
+这里是公开开发仓库。12 月 20 日由队长在比赛仓库 `AeroLab` 提交验收后的版本，说明赛前复用内容和现场改动。
 
 **[四人分工与交付时间](./四人分工.md)**　·　[队长验收清单和 120 秒答辩稿](./docs/tasks/D-captain.md)　·　[双机效果图](./docs/comparison.png)
 
@@ -22,30 +24,37 @@
 3. 点「问导师」，输入“把迎角调到 12 度”，再选「与当前方案同屏试飞」。也可直接点「双机对照」使用本地筛选的方案。
 4. 暂停、拖动进度、切换数据曲线，从「飞行档案」再次载入。蓝机应在约 65.1 米处离地。
 
-## 在自己的电脑上看效果
+## 第一次参与开发
 
-推荐 Node.js 22.12 以上和支持 WebGL 2 的浏览器。队友先接受队长的仓库邀请。没有本地副本时，在工作目录运行以下命令。
+用 Codex 的队友可以在自己的副本里发这句话，把 A 换成自己的角色。
+
+> 我是 A。请先读 README 和我的个人任务卡，确认 origin 指向我的 Fork，upstream 指向 72621/AeroLab-Dev，再创建或切换到我的工作分支。帮我装依赖、启动本地预览并告诉我怎么打开第 2 关。先不要改功能或推送代码。
+
+建议安装 Git、Node.js 22.12 以上版本，使用支持 WebGL 2 的浏览器。在**自己账号下的副本**中点 **Code → HTTPS** 复制地址，替换下面 `git clone` 后的整个网址。以 A 为例，B、C 分别将 `feat/scene` 换成 `feat/physics`、`feat/coach`。
 
 ```sh
-git clone https://github.com/72621/AeroLab-Dev.git
+git clone https://github.com/YOUR-ACCOUNT/AeroLab-Dev.git
 cd AeroLab-Dev
+git remote add upstream https://github.com/72621/AeroLab-Dev.git
+git switch -c feat/scene
+```
+
+`origin` 是你的副本，`upstream` 是队长的原仓库。用 `git remote -v` 核对。已建好分支的队友直接执行 `git switch feat/scene` 回到自己的分支。队长在原仓库使用现有的 `feat/ui` 分支。
+
+## 在自己的电脑上看效果
+
+只想试玩可以[下载主线源码](https://github.com/72621/AeroLab-Dev/archive/refs/heads/main.zip)并解压。在包含 `package.json` 的目录运行以下命令。
+
+```sh
 npm ci
 npm run dev
 ```
 
-已经有项目副本时，直接在根目录执行 `npm ci` 和 `npm run dev`。打开 [本机开发预览](http://127.0.0.1:5173/)。每个人的本机地址只显示自己电脑上的代码。要看别人的成果，先同步已合并的分支。Windows PowerShell 如果拦截 npm 脚本，用 `npm.cmd` 代替 `npm`。
+打开 [本机开发预览](http://127.0.0.1:5173/)。每个人的本机地址只显示自己电脑上的代码。要看别人的成果，先按下文同步主线。Windows PowerShell 如果拦截 npm 脚本，用 `npm.cmd` 代替 `npm`。
 
 ## 从自己的分支提交
 
-打开另一个终端进入项目目录。四个人分别切到表中自己的分支。以 A 为例。
-
-```sh
-git fetch origin
-git switch feat/scene
-git pull --ff-only
-```
-
-完成一个小功能后先检查本机效果，再提交自己负责的目录。
+完成一个小功能后，打开另一个终端进入项目目录。以下仍以 A 为例。按实际工作修改目录、提交说明和分支名称，别漏掉新加的测试文件。**仓库和个人 Fork 都是公开的，请勿上传密钥或含密钥的截图。**
 
 ```sh
 npm test
@@ -56,14 +65,18 @@ git commit -m "调整风洞粒子的分离效果"
 git push -u origin feat/scene
 ```
 
-在 GitHub 发起从自己的分支到 `main` 的合并请求，按模板写下复现步骤和实测结果。D 一次合一个，出现冲突时由对应模块负责人一起解决。其他成员在自己的分支提交当前修改后，用下列命令同步新版主线。
+推送后打开 [新建合并请求](https://github.com/72621/AeroLab-Dev/compare)，选择 **compare across forks**。目标选 `72621/AeroLab-Dev` 的 `main`，来源选自己副本的工作分支。填写复现步骤和实测结果，再把 PR 链接发给队长。
+
+## 同步队友已合并的改动
+
+A、B、C 先在自己的工作分支提交当前修改，再运行以下命令。队长在原仓库用 `origin` 代替 `upstream`。
 
 ```sh
-git fetch origin
-git merge origin/main
+git fetch upstream
+git merge upstream/main
 ```
 
-重复使用同一分支时再次进入用 `git switch feat/scene`，无需再次创建。依赖锁文件有更新时再执行 `npm ci`。
+依赖锁文件有更新时再执行 `npm ci`。如果遇到合并冲突，和对应模块负责人一起确认要保留的改动。
 
 ## 合并后如何给评委看
 
