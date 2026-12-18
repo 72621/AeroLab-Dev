@@ -4,7 +4,7 @@ import { World } from '../scene/World'
 import { atTime, constrain, criticalAngle, keys, missions, ranges, simulate, totalMass, tunnel } from '../physics/flight'
 import { ask, changes, diagnose, suggest } from '../coach/mentor'
 import type { Answer } from '../coach/mentor'
-import type { Design, Flight, Mode } from '../shared/types'
+import type { Design, Flight, Mode, Sample } from '../shared/types'
 import { Chart } from './Chart'
 import gull from './gull.svg'
 import './style.css'
@@ -49,11 +49,18 @@ function history():RecordItem[]{
     return Array.isArray(parsed)?parsed.filter(v=>v&&missions.some(m=>m.id===v.task)&&typeof v.at==='string'&&valid(v.a)&&(!v.b||valid(v.b))).slice(0,20):[]
   }catch{return []}
 }
+function canStore(){
+  try{
+    const probe='__aerolab_probe__'
+    localStorage.setItem(probe,'1');localStorage.removeItem(probe)
+    return true
+  }catch{return false}
+}
 function Readout({label,value}:{label:string;value:string}){return <div className="readout"><span>{label}</span><strong>{value}</strong></div>}
 function MetricTable({a,b}:{a:Flight;b?:Flight}){
   const columns = [a,...(b?[b]:[])]
   return <table>
-    <thead><tr><th>终点数据</th><th><i className="dot"/>原始</th>{b&&<th><i className="dot blue"/>对照</th>}</tr></thead>
+    <thead><tr><th>终点数据</th><th><i className="dot"/>橙机·原始</th>{b&&<th><i className="dot blue"/>蓝机·对照</th>}</tr></thead>
     <tbody>
       <tr><th>离地距离</th>{columns.map((f,i)=><td key={i}>{f.liftoff===null?'未离地':f.liftoff.toFixed(1)+' m'}</td>)}</tr>
       <tr><th>越障高度</th>{columns.map((f,i)=><td key={i}>{f.end.height.toFixed(1)} m</td>)}</tr>
@@ -61,6 +68,21 @@ function MetricTable({a,b}:{a:Flight;b?:Flight}){
       <tr><th>评分</th>{columns.map((f,i)=><td key={i} className={f.passed?'good':'warn'}>{f.passed?f.score+' 分':'未通过'}</td>)}</tr>
     </tbody>
   </table>
+}
+function ReplayReadout({a,b,time}:{a:Flight;b?:Flight;time:number}){
+  const rows:[string,(s:Sample)=>string][] = [
+    ['位置', s=>s.x.toFixed(1)+' m'],
+    ['高度', s=>s.height.toFixed(1)+' m'],
+    ['升力', s=>Math.round(s.lift)+' N'],
+    ['地速', s=>s.speed.toFixed(1)+' m/s'],
+    ['能耗', s=>Math.round(s.energy)+' kJ']
+  ]
+  const samples = [a,...(b?[b]:[])].map(f=>atTime(f,time))
+  return <div className={'replay-readout '+(b?'compare':'single')} role="group" aria-label="回放即时读数">
+    <div className="readout-title"><strong>回放即时读数</strong><span>t = {time.toFixed(1)} s</span></div>
+    <div className="readout-head"><span>当前时刻</span><span><i className="dot"/>橙机·原始</span>{b&&<span><i className="dot blue"/>蓝机·对照</span>}</div>
+    {rows.map(([label,format])=><div className="readout-row" key={label}><span>{label}</span>{samples.map((s,i)=><strong key={i}>{format(s)}</strong>)}</div>)}
+  </div>
 }
 function App(){
   const [mode,setMode]=useState<Mode>('base')
@@ -73,7 +95,7 @@ function App(){
   const [play,setPlay]=useState(false)
   const [home,setHome]=useState(0)
   const [archive,setArchive]=useState(history)
-  const [stored,setStored]=useState(true)
+  const [stored,setStored]=useState(canStore)
   const [enabled,setEnabled]=useState(false)
   const [dialog,setDialog]=useState<'archive'|'mentor'|null>(null)
   const [answer,setAnswer]=useState<Answer>()
@@ -86,6 +108,7 @@ function App(){
   const plan=useMemo(()=>suggest(primary,mission),[primary,mission])
   const duration=Math.max(primary.end.t,comparison?.end.t||0)
   const current=atTime(primary,time)
+  const currentB=comparison?atTime(comparison,time):undefined
   const calibrated=tunnel(design,wind)
   const final=time>=duration
   const inFlight=mode==='flight'
@@ -175,10 +198,10 @@ function App(){
         <section className="viewer" aria-label="三维航空实验区">
           <World {...{mode,mission,design,windSpeed:wind,primary,comparison,time,resetView:home,onNavigate:navigate}}/>
           <div className="hud"><i/>{mode==='base'?'晴空岛':modeName}<em/>{
-            inFlight?'地速 '+current.speed.toFixed(1)+' m/s':mode==='tunnel'?'风速 '+wind+' m/s':
+            inFlight?(currentB?'地速 橙机 '+current.speed.toFixed(1)+' · 蓝机 '+currentB.speed.toFixed(1)+' m/s':'地速 '+current.speed.toFixed(1)+' m/s'):mode==='tunnel'?'风速 '+wind+' m/s':
             mode==='workshop'?'机翼 '+design.area+' m²':mission.headwind?'逆风 '+mission.headwind+' m/s':'无风'
           }</div>
-          {inFlight&&<div className="hud legend"><span><i className="dot"/>原始</span>{comparison&&<span><i className="dot blue"/>对照</span>}</div>}
+          {inFlight&&<div className="hud legend"><span><i className="dot"/>橙机·原始</span>{comparison&&<span><i className="dot blue"/>蓝机·对照</span>}</div>}
           <span className="gesture">{mode==='tunnel'?'气流为教学示意':inFlight?'同一时钟 · 2 倍速':'拖动旋转 · 滚轮缩放'}</span>
           {inFlight&&<div className="timeline">
             <button onClick={()=>{if(final)setTime(0);setPlay(!play)}}>{final?'重播':play?'暂停':'继续'}</button>
@@ -223,9 +246,10 @@ function App(){
           </>}
           {inFlight&&<>
             <MetricTable a={primary} b={comparison}/>
+            <ReplayReadout a={primary} b={comparison} time={time}/>
             <div className="results" aria-live="polite">
-              <span className={primary.passed?'good':'warn'}>橙机 · {primary.reason}</span>
-              {comparison&&<span className={comparison.passed?'good':'warn'}>蓝机 · {comparison.reason}</span>}
+              <span className={primary.passed?'good':'warn'}>橙机·原始 · {primary.reason}</span>
+              {comparison&&<span className={comparison.passed?'good':'warn'}>蓝机·对照 · {comparison.reason}</span>}
             </div>
             <div className="buttons">
               <button className="secondary" onClick={()=>navigate('workshop')}>再设计</button>
@@ -251,10 +275,10 @@ function App(){
       <div className="dialog-body">
         <div className="heading"><h2>{dialog==='archive'?'飞行档案':'小鸥 · 工程导师'}</h2><button aria-label="关闭" className="close" onClick={()=>setDialog(null)}>×</button></div>
         {dialog==='archive'?<>
-          <p className="target">{stored?'此浏览器保留最近 20 次试飞。':'浏览器未开放存储，本次记录仅在页面内保留。'}</p>
+          <p className="target">{stored?'此浏览器保留最近 20 次试飞。':'浏览器不允许本地存储，本次记录只在当前页面保留，刷新后会丢失。'}</p>
           {!archive.length&&<p>完成一次试飞后，就可以在这里载入方案。</p>}
-          {archive.map((r,i)=><button key={i} className="history" onClick={()=>recall(r)}>
-            <span>{missions[r.task-1].name} · {r.b?'双机':'单机'}<small>{r.at}　{r.a.area} m²　{r.a.power} kW　{r.a.alpha}°</small></span>载入
+          {archive.map((r,i)=><button key={`${r.at}-${i}`} className="history" onClick={()=>recall(r)}>
+            <span>{missions[r.task-1].name} · {r.b?'双机':'单机'}<small>{r.at}　{r.b?(changes(r.a,r.b)?'改动：'+changes(r.a,r.b):'两架参数相同'):`机翼面积 ${r.a.area} m² · 迎角 ${r.a.alpha}° · 功率 ${r.a.power} kW`}</small></span>载入
           </button>)}
         </>:<>
           <p className="target">{enabled?'发送问题会把问题和当前试飞参数交给已配置的模型。':'本地模式支持试飞分析、升力与失速问答，以及改装试算。'}</p>
