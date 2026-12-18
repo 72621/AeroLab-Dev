@@ -1,18 +1,26 @@
-import { constrain, criticalAngle, keys, ranges, simulate, totalMass, tunnel } from '../physics/flight'
+import { constrain, criticalAngle, keys, ranges, simulate, totalMass } from '../physics/flight'
 import type {Design, Flight, Mission, Proposal} from '../shared/types'
 
 export function changes(a: Design, b: Design) {
   return keys.filter(k=>a[k]!==b[k]).map(k=>ranges[k].label+' '+a[k]+' → '+b[k]+ranges[k].unit).join('，')
 }
 
+function wingAction(d: Design, m: Mission) {
+  if (d.area < ranges.area.max) return '把机翼面积增至 '+Math.min(ranges.area.max, Math.max(22,d.area+1))+' m²'
+  if (d.power < m.powerCap) return '把功率提高到 '+m.powerCap+' kW'
+  if (d.mass > ranges.mass.min) return '将机身减重 10 kg'
+  return '在风洞对比临界迎角附近的升力'
+}
+
 export function diagnose(f: Flight, m: Mission): string {
   if (f.design.alpha > criticalAngle)
-    return '迎角超过了本机型的 14° 失速阈值。去风洞降低迎角，观察气流分离和升力的变化。'
+    return '迎角 '+f.design.alpha+'° 超过了本机型的 '+criticalAngle+'° 失速阈值。保持其他参数不变，把迎角调到 12°。'
   if (f.liftoff === null) {
     const ratio = 100 * f.end.lift / (totalMass(f.design, m) * 9.81)
-    return '跑道尽头的升力约为重量的 '+ratio.toFixed(0)+'%。增加机翼面积或调高迎角，看看能否更早离地。'
+    const action = f.design.alpha < 12 ? '把迎角调到 12°' : wingAction(f.design,m)
+    return '未能离地，跑道尽头的升力约为重量的 '+ratio.toFixed(0)+'%。试试'+action+'。'
   }
-  if (!f.passed) return '已经离地，但还差 '+Math.max(0,m.obstacle-f.end.height).toFixed(1)+' 米净空。提前离地能留出更多爬升距离。'
+  if (!f.passed) return '已经离地，但还差 '+Math.max(0,m.obstacle-f.end.height).toFixed(1)+' 米净空。试试'+wingAction(f.design,m)+'。'
   return '离地距离 '+f.liftoff.toFixed(1)+' 米，越过终点时高 '+f.end.height.toFixed(1)+' 米。下一步试试减少能耗。'
 }
 
@@ -30,49 +38,106 @@ export function suggest(f: Flight, m: Mission): Proposal {
   const count=(x: Flight)=>keys.filter(k=>x.design[k]!==d[k]).length
   feasible.sort((a,b)=> f.passed ? a.end.energy-b.end.energy :
     count(a)-count(b) || a.end.energy-b.end.energy)
-  const design=feasible[0]?.design ?? d
+  const design=feasible[0]?.design ?? {...d}
   return {design, explanation:changes(d,design) || '保留当前设计作重复试验'}
 }
 
 export type Answer = { text: string; proposal?: Design; source: '本地计算' | '模型' }
 
-export function localAnswer(question:string, f:Flight, m:Mission): Answer {
-  const d = f.design
-  const fields: [RegExp, keyof Design][] = [
-    [/机翼面积|面积|机翼/, 'area'], [/迎角|攻角/, 'alpha'], [/质量|重量/, 'mass'], [/功率/, 'power']
-  ]
+// 先确定完整字段名，再匹配紧邻的操作，避免“机翼”吞掉后面的迎角或功率。
+export function requestedDesign(question:string, d:Design, m:Mission):Design | undefined {
+  const text = question.normalize('NFKC').replace(/\s/g,'')
   const next = {...d}
-  for (const [pattern,key] of fields) {
-    const command=question.match(new RegExp('(?:'+pattern.source+')[^，,。；、0-9]{0,10}([0-9]+(?:[.][0-9]+)?)([%％]?)'))
-    if(!command) continue
-    const amount=Number(command[1])*(command[2]?d[key]/100:1)
-    next[key]=/减|降低|缩小/.test(command[0]) ? d[key]-amount :
-      /增加|增大|提高|加大/.test(command[0]) ? d[key]+amount : amount
+  const fields:Record<string,keyof Design> = {
+    机翼迎角:'alpha', 迎角:'alpha', 攻角:'alpha', 机翼面积:'area', 面积:'area', 机翼:'area',
+    质量:'mass', 重量:'mass', 减重:'mass', 功率:'power'
   }
-  const trial=simulate(constrain(next,m),m)
-  if(changes(d,trial.design)) return {text:changes(d,trial.design)+'。模拟结果为'+trial.reason+'，末端高度 '+trial.end.height.toFixed(1)+' 米。', proposal:trial.design, source:'本地计算'}
-  if (/对比|对照|改进|优化|改装/.test(question)) {
-    const plan=suggest(f,m)
-    return { text:plan.explanation+'。用同一关的风和载荷比较两架飞机。', proposal:plan.design, source:'本地计算' }
+  const pattern = /(机翼迎角|机翼面积|迎角|攻角|面积|机翼|质量|重量|减重|功率)(?:从\d+(?:\.\d+)?(?:度|°|kg|kW|m2)?)?(增加|增大|提高|加大|降低|减少|减小|缩小|调低|调高|调|改|设定|设|变|加|减|增|降)?(到|至|成|为|=)?([+-]?\d+(?:\.\d+)?)(%?)/gi
+  let matched = false
+  for (const hit of text.matchAll(pattern)) {
+    const [full,field,op,target,raw,percent] = hit
+    const key = fields[field]
+    const before = text.slice(0, hit.index)
+    if (/(保持|保留|不要改|不变更|不改)$/.test(before) ||
+        /^(度|°|kg|kW|m2)?不变/i.test(text.slice(hit.index!+full.length))) continue
+    if (!op && !target && field!=='减重' && /为什么|为何|多少|吗|[?]/.test(text)) continue
+    const amount = Number(raw)*(percent ? d[key]/100 : 1)
+    if (!Number.isFinite(amount)) continue
+    const relative = !target && (field==='减重' || /增|提|加|减|降|缩|调低|调高/.test(op))
+    const decrease = field==='减重' || /减|低|降|缩/.test(op)
+    next[key] = relative ? d[key]+(decrease ? -amount : amount) : amount
+    matched = true
   }
-  if (/失速|迎角/.test(question)) return {text:'本模型的升力系数在 14° 达峰，越过峰值后气流分离加重。当前升力系数为 '+tunnel(d,30).cl.toFixed(2)+'。',source:'本地计算'}
-  if (/升力|风速/.test(question)) return {text:'升力与机翼参考面积成正比，也随空速的平方变化。在迎角和机翼面积不变时，空速加倍，模型中的升力变成四倍。',source:'本地计算'}
-  return {text:diagnose(f,m), source:'本地计算'}
+  return matched ? constrain(next,m) : undefined
 }
 
-export async function ask(question:string,f:Flight,m:Mission,useModel:boolean):Promise<Answer>{
-  if(useModel && location.protocol!=='file:'){
+export function trialText(d:Design, trial:Flight) {
+  const lift = trial.liftoff === null ? '未离地' : '离地距离 '+trial.liftoff.toFixed(1)+' 米'
+  return (changes(d,trial.design) || '参数不变')+'。'+trial.reason+'，'+lift+'，终点高度 '+trial.end.height.toFixed(1)+' 米。'
+}
+
+export type Turn = { question:string; text:string }
+export const historyLimit = 4
+
+// 前后端共用意图判断。含数字的原理问题也不能直接执行改装。
+export function intentOf(question:string, d:Design, m:Mission) {
+  const q = question.replace(/\s/g,'')
+  const instruct = /试算|试飞一下|帮我(?:把|调|改|优化|设计|造)|给我(?:设计|一套改装|一个方案)|请把/.test(q)
+  if (!instruct) {
+    if (/原理|什么是|科普|解释一下概念|如何产生|举个例子/.test(q)) return 'learn'
+    if (/复盘|诊断|分析.*(?:试飞|失败|原因|飞机|这次)|(?:我的|我这|这架|这次|当前|橙机|本次).*(?:为什么|为何|怎么|飞不起|失败|没能|失速|离地)|(?:为什么|为何).*(?:我的|这架|这次|橙机)|飞不起来|没能离地/.test(q)) return 'review'
+    if (/是什么|为什么|为何|怎么回事|有什么区别|会怎样|有什么影响|会发生什么/.test(q)) return 'learn'
+  }
+  if (instruct || requestedDesign(question,d,m) || /优化|改装|改进|对照|对比试飞|怎么调|如何调|改造|给.*方案|设计一架/.test(q)) return 'trial'
+  return 'learn'
+}
+
+function teach(question:string, history:Turn[]) {
+  const previous = history.at(-1)
+  const followUp = /^(那|它|这|再|继续|能不能|为什么|为啥)/.test(question)
+  const topic = followUp && previous && !/失速|迎角|攻角|速度|空速|升力|起飞|阻力|风速/.test(question)
+    ? question+' '+previous.question : question
+  if (/叫什么/.test(question) && previous?.text.includes('失速')) return '这种现象叫失速。迎角超过临界值，机翼表面出现大范围气流分离，升力明显下降。'
+  if (/失速|迎角|攻角/.test(topic))
+    return '迎角是机翼与迎面气流之间的夹角。适当增大迎角，机翼能把更多空气向下偏转，升力通常会增大。迎角过大时，气流会大面积脱离机翼表面，升力反而下降，这就是失速。本游戏把临界迎角设为 '+criticalAngle+'°，真实机翼的临界值会不同。'
+  if (/风速|空速|速度|公式/.test(topic))
+    return '升力公式为 L = ½ρv²SCₗ。ρ 是空气密度，v 是相对空气的速度，S 是机翼面积，Cₗ 是升力系数。其他条件不变时，空速变为 2 倍，升力就变为 4 倍。'
+  if (/起飞|能飞|飞起来|升力|飞行|离地/.test(topic))
+    return '发动机提供推力，让飞机沿跑道加速。气流经过机翼时被向下偏转，机翼上下表面的压力分布产生向上的升力。\n\n随着空速增加，升力通常也会增大。当向上的合力足以克服重力，飞机就能离开跑道。'
+  if (/阻力/.test(topic)) return '阻力是空气对飞机运动的阻碍，方向与相对空气的运动方向相反。它来自表面摩擦、前后压力差，以及机翼产生升力时带来的诱导阻力等。'
+  return '本地导师可以讲解起飞、升力、迎角、失速和阻力，也能分析当前试飞。更深入的追问需要连接模型。'
+}
+
+export function localAnswer(question:string, f:Flight, m:Mission, history:Turn[]=[]): Answer {
+  const d = f.design
+  const intent = intentOf(question,d,m)
+  if (intent==='learn') return {text:teach(question,history),source:'本地计算'}
+  if (intent==='review') return {text:diagnose(f,m),source:'本地计算'}
+  const next = requestedDesign(question,d,m) ?? suggest(f,m).design
+  const trial = simulate(next,m)
+  return {text:trialText(d,trial),proposal:changes(d,trial.design) ? trial.design : undefined,source:'本地计算'}
+}
+
+export async function ask(question:string,f:Flight,m:Mission,useModel:boolean,history:Turn[]=[]):Promise<Answer>{
+  if(useModel && globalThis.location?.protocol!=='file:'){
     try {
       const response=await fetch('/api/mentor',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({question,design:f.design,mission:m.id}),signal:AbortSignal.timeout(18000)})
+        body:JSON.stringify({question,design:f.design,mission:m.id,history:history.slice(-historyLimit).map(({question,text})=>({question,text}))}),signal:AbortSignal.timeout(18000)})
       if(!response.ok) throw new Error('offline')
       const data=await response.json()
       if(typeof data.text!=='string' || !data.text.trim()) throw new Error('empty')
-      return {text:data.text,proposal:data.proposal ? constrain({...f.design,...data.proposal},m):undefined,source:'模型'}
+      const proposal:Design | undefined = data.proposal
+      const canPropose = intentOf(question,f.design,m)==='trial'
+      if (proposal && !canPropose) throw new Error('unexpected proposal')
+      const expected = canPropose ? requestedDesign(question,f.design,m) : undefined
+      if (proposal && (!keys.every(k=>Number.isFinite(proposal[k])) || changes(proposal,constrain(proposal,m))))
+        throw new Error('invalid proposal')
+      if (expected && changes(expected,proposal ?? f.design)) throw new Error('instruction mismatch')
+      return {text:data.text,proposal,source:'模型'}
     }catch{
-      const answer=localAnswer(question,f,m)
+      const answer=localAnswer(question,f,m,history)
       return {...answer,text:'模型服务不可用。'+answer.text}
     }
   }
-  return localAnswer(question,f,m)
+  return localAnswer(question,f,m,history)
 }
