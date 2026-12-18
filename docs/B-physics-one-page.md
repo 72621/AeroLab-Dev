@@ -39,3 +39,18 @@
 - `Flight.samples`：`{t, x, height, speed, lift, energy}`，约每 0.1 s 一帧，x 单调不减、数值有限
 - `atTime(flight, t)`：t ∈ [0, end.t] 线性插值，t ≥ end.t 返回末帧；暂停条直接传 t=4 / t=8
 - 单位已与 D 的图表核对：横轴秒、高度 m、速度 m/s、升力 N、能耗 kJ
+
+## 9. 关卡清单（B 关卡设计，已扩到 6 关）
+| id | 名称 | 教学点 | 原机问题 | 一条达标路径（示例） |
+|----|------|--------|----------|----------------------|
+| 01 | 飞起来 | 迎角太小、升力不足 | 未离地 | 迎角 12° |
+| 02 | 消失的升力 | 14° 失速阈值 | 迎角 21° 失速 | 迎角 12° |
+| 03 | 极限工程师 | 翼载荷 × 逆风 × 载荷 | 未离地 | 迎角 12° + 面积 22 m² |
+| 04 | 过重的货舱 | 载荷/翼载荷（600 kg） | 未离地 | 面积 26 m² + 功率 210 kW（或减重） |
+| 05 | 逆风与失速 | 地速 ≠ 空速，失速看迎角 | 迎角 17° 失速 | 迎角 12° |
+| 06 | 六米高墙 | 多参数组合 | 未离地 | 面积 26 m² + 迎角 13° + 功率 185 kW |
+
+## 10. 单因素实验台（`physics/lab.ts`，交付 A/D 画曲线的数据接口）
+- `sweep(design, mission, factor, step?)` → `{factor, label, unit, baseline, points[]}`；每个 point 含 `{value, design, flight, liftoff, endHeight, passed, score, reason, energy, stallMargin}`，全部由 `simulate` 产生，保证与试飞一致
+- `attribute(flight, mission)` → `Bottleneck[]`（每因素一条）：`{factor, verdict: already-ok | must-increase | must-decrease | impossible, current, target?, delta, evidence}`；`impossible` = 单参数范围内无解，UI 应提示组合改装
+- 例：关 03 迎角 12° 扫面积，18 → 22 m² 恰好是末端 0.8 m → 5.3 m 的翻盘点

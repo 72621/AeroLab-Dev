@@ -156,11 +156,15 @@ function App(){
     const r=ranges[k]
     return <Range key={k} {...r} value={design[k]} max={k==='power'?mission.powerCap:r.max} change={v=>change(k,v)}/>
   }
-  const coachText=mode==='base'?[
+  const coachBase=[
     '从蓝顶机库开始，给橙色飞机换一副机翼。跑道只有 200 米，看看它能不能飞起来。',
     '这架飞机推力充足，升力却很小。进风洞试试把迎角从 21° 慢慢调低。',
-    '这次多了 500 kg 货物。先算算翼载荷，再想想如何给爬升留出距离。'
-  ][task-1]:mode==='tunnel'?(calibrated.stalled?'气流开始分离。注意迎角增大时，升力系数反而下降了。':'保持机翼面积和迎角不变，把风速加倍。观察升力会变成原来的几倍。'):
+    '这次多了 500 kg 货物。先算算翼载荷，再想想如何给爬升留出距离。',
+    '货舱塞了 600 kg，总质量上来了。升力不够时先看翼载荷：换大机翼能增升，但每平方米还要再背 11 kg。',
+    '8 m/s 逆风把空速抬高了，但失速看的是迎角——先降到 14° 以下，别被地速骗了。',
+    '6 米障碍加 185 kW 功率上限，单改一个参数大概率不够，试着同时调面积、迎角和功率。'
+  ]
+  const coachText=mode==='base'?(coachBase[task-1]??'先读任务目标，风洞和试飞都能验证你的设计。'):mode==='tunnel'?(calibrated.stalled?'气流开始分离。注意迎角增大时，升力系数反而下降了。':'保持机翼面积和迎角不变，把风速加倍。观察升力会变成原来的几倍。'):
     inFlight&&comparison?'蓝机改动为'+changes(design,comparison.design)+'。两架飞机使用相同载荷和风速。':failure
   return <>
     <header><div className="wrap top">

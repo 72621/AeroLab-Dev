@@ -6,7 +6,13 @@ export const missions: Mission[] = [
   { id: 2, name: '消失的升力', target: '从失速工况恢复，越过 3 米标杆。', payload: 0, headwind: 0,
     obstacle: 3, powerCap: 190, initial: { area: 19, mass: 920, power: 175, alpha: 21 } },
   { id: 3, name: '极限工程师', target: '满载 500 kg，在逆风中越过 4 米障碍。', payload: 500, headwind: 5,
-    obstacle: 4, powerCap: 195, initial: { area: 18, mass: 920, power: 160, alpha: 9 } }
+    obstacle: 4, powerCap: 195, initial: { area: 18, mass: 920, power: 160, alpha: 9 } },
+  { id: 4, name: '过重的货舱', target: '满载 600 kg 货物，越过 3 米标杆。先看总质量和翼载荷，再决定换翼、加力还是减重。', payload: 600, headwind: 0,
+    obstacle: 3, powerCap: 210, initial: { area: 18, mass: 950, power: 140, alpha: 13 } },
+  { id: 5, name: '逆风与失速', target: '顶着 8 m/s 逆风越过 4 米标杆。地速不快不等于空速不快，失速看的是迎角。', payload: 0, headwind: 8,
+    obstacle: 4, powerCap: 200, initial: { area: 19, mass: 950, power: 180, alpha: 17 } },
+  { id: 6, name: '六米高墙', target: '载荷 300 kg，障碍 6 米，功率上限 185 kW。单个参数或许不够，试试组合调整。', payload: 300, headwind: 0,
+    obstacle: 6, powerCap: 185, initial: { area: 15, mass: 1000, power: 120, alpha: 13 } }
 ]
 
 export const runway = 200
