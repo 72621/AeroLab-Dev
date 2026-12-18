@@ -1,50 +1,60 @@
 # 云端造物局 AeroLab
 
-[四人分工和两天验收表](./四人分工.md)
+在一座 3D 像素机场里，调整飞机、观察失速，再用橙蓝两架飞机做对照试验。
 
-这是四人联调用的本地样例。打开后选「任务 02 → 虚拟风洞」，观察 21° 的分离示意。点击「双机对照」比较原机和调整后的飞机。可以暂停、拖动进度、切换数据曲线，或从「飞行档案」重新载入。
+**[四人分工与交付时间](./四人分工.md)**　·　[队长验收清单和 120 秒答辩稿](./docs/tasks/D-captain.md)　·　[双机效果图](./docs/comparison.png)
+
+| 负责人 | 个人任务卡 | 工作分支 | 目录 |
+|---|---|---|---|
+| A | [3D 场景与录屏](./docs/tasks/A-scene.md) | `feat/scene` | `scene/` |
+| B | [物理计算与关卡](./docs/tasks/B-physics.md) | `feat/physics` | `physics/` |
+| C | [AI 导师与工具调用](./docs/tasks/C-coach.md) | `feat/coach` | `coach/` |
+| D · 队长 | [页面、合并与主讲](./docs/tasks/D-captain.md) | `feat/ui` | `ui/`、`shared/` |
+
+![晴空岛上的设计工坊、虚拟风洞与跑道](./docs/base.png)
+
+## 第一次试玩
+
+1. 选「任务 02 → 虚拟风洞」。保留 21° 迎角和 30 m/s 风速，观察气流分离示意。
+2. 点「用当前迎角试飞」，查看橙机失败的原因。
+3. 点「问导师」，输入“把迎角调到 12 度”，再选「与当前方案同屏试飞」。也可直接点「双机对照」使用本地筛选的方案。
+4. 暂停、拖动进度、切换数据曲线，从「飞行档案」再次载入。蓝机应在约 65.1 米处离地。
 
 ## 在自己的电脑上看效果
 
-推荐 Node.js 22.12 以上和支持 WebGL 2 的浏览器。首次克隆后在项目目录运行以下命令。
+推荐 Node.js 22.12 以上和支持 WebGL 2 的浏览器。队友先接受队长的仓库邀请。没有本地副本时，在工作目录运行以下命令。
 
 ```sh
+git clone https://github.com/72621/AeroLab.git
+cd AeroLab
 npm ci
 npm run dev
 ```
 
-打开 [本机开发预览](http://127.0.0.1:5173/)。每个人的本机地址只显示自己电脑上的代码。要看别人的成果，先同步已合并的分支。Windows PowerShell 如果拦截 npm 脚本，用 `npm.cmd` 代替 `npm`。
+已经有项目副本时，直接在根目录执行 `npm ci` 和 `npm run dev`。打开 [本机开发预览](http://127.0.0.1:5173/)。每个人的本机地址只显示自己电脑上的代码。要看别人的成果，先同步已合并的分支。Windows PowerShell 如果拦截 npm 脚本，用 `npm.cmd` 代替 `npm`。
 
-## D 只需做一次
+## 从自己的分支提交
 
-以 GitHub 为例，D 在团队账号下创建空的私有仓库，邀请另外三位成员。已有共享仓库的团队直接使用现有地址，先核对默认分支。以下命令适用于本地已有首个提交、远程是空仓库且尚未绑定 origin 的情况。把中文占位符换成真实仓库地址。
-
-```sh
-git remote add origin 团队仓库地址
-git push -u origin main
-```
-
-## A、B、C、D 各自操作
-
-其他成员用 `git clone 团队仓库地址` 后进入项目。D 已有本地项目，可跳过克隆。每个人只建自己的分支。以下以 A 为例，其他人按分工表替换分支名和目录。
+打开另一个终端进入项目目录。四个人分别切到表中自己的分支。以 A 为例。
 
 ```sh
-git switch main
+git fetch origin
+git switch feat/scene
 git pull --ff-only
-git switch -c feat/scene
 ```
 
 完成一个小功能后先检查本机效果，再提交自己负责的目录。
 
 ```sh
 npm test
+npm run build
 git status --short
 git add scene/
 git commit -m "调整风洞粒子的分离效果"
 git push -u origin feat/scene
 ```
 
-在 GitHub 发起从自己的分支到 `main` 的合并请求，附上“改了什么、怎么验证、截图”。D 一次合一个，出现冲突时由对应模块负责人一起解决。其他成员在自己的分支提交当前修改后，用下列命令同步新版主线。
+在 GitHub 发起从自己的分支到 `main` 的合并请求，按模板写下复现步骤和实测结果。D 一次合一个，出现冲突时由对应模块负责人一起解决。其他成员在自己的分支提交当前修改后，用下列命令同步新版主线。
 
 ```sh
 git fetch origin
