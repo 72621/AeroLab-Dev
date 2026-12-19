@@ -240,3 +240,9 @@ form input { min-width: 0; flex: 1; border-radius: 8px; padding: 11px; border: 1
 @media(max-width:1080px){nav button{padding-inline:6px}}
 @media(max-width:560px){nav .icon{display:none}nav button{font-size:12px;padding-inline:0}}
 @media(max-width:350px){nav button{font-size:11px}}
+.base-links {display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:14px 0}
+.base-links button {flex-direction:column;gap:3px;background:#e4f2f6;border:1px solid #b3d2de;border-radius:8px;padding:8px 2px;font-size:13px}
+.base-links button:nth-child(2) {background:#fff0d3;border-color:#edc488}
+.base-links button:last-child {background:#def2e8;border-color:#a6d7c9}
+.base-links button:hover {box-shadow:0 2px var(--ink);transform:translateY(-2px)}
+.share-module {color:var(--sea);text-decoration:underline;text-underline-offset:3px;padding:4px}

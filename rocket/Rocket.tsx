@@ -9,8 +9,7 @@ type Phase = 'ready' | 'count' | 'play' | 'pause' | 'done'
 
 const emptyFrame: Frame = { t: 0, h: 0, v: 0, fuel: 0, lit: false }
 
-export function Rocket({ back, recovery = false }: { back: () => void; recovery?: boolean }) {
-  const [landing, setLanding] = useState(recovery)
+export function Rocket({ back, recovery = false, onSwitch }: { back: () => void; recovery?: boolean; onSwitch: (landing:boolean)=>void }) {
   const [fuel, setFuel] = useState(250)
   const [payload, setPayload] = useState(100)
   const [thrust, setThrust] = useState(17)
@@ -69,7 +68,7 @@ export function Rocket({ back, recovery = false }: { back: () => void; recovery?
     setIdx(e.target.valueAsNumber)
     setPhase(e.target.valueAsNumber === frames.length - 1 ? 'done' : 'pause')
   }
-  if (landing) return <Recovery back={() => setLanding(false)} />
+  if (recovery) return <Recovery back={() => onSwitch(false)} />
   return (
     <div className="layout rk-root">
       <section className="viewer">
@@ -225,7 +224,7 @@ export function Rocket({ back, recovery = false }: { back: () => void; recovery?
           className={phase === 'done' ? 'primary' : 'contrast'}
           onClick={() => {
             setPhase(phase === 'play' ? 'pause' : phase === 'count' ? 'ready' : phase)
-            setLanding(true)
+            onSwitch(true)
             window.scrollTo(0, 0)
           }}
         >

@@ -17,7 +17,7 @@ function Debrief({ human, controller }: { human: State; controller: State }) {
   const [reply, setReply] = useState('')
   const [busy, setBusy] = useState(false)
   useEffect(() => {
-    if (location.protocol !== 'file:')
+    if (location.protocol !== 'file:' && !location.hostname.endsWith('.github.io'))
       fetch('/api/mentor')
         .then((r) => r.json())
         .then((x) => setAvailable(!!x.enabled))
