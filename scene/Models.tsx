@@ -16,7 +16,7 @@ export const pins = [
   {mode:'academy', name:'学习工坊', point:new T.Vector3(0,3.4,30.2)}] as const
 const orange='#ff7225', blue='#1186fe'
 
-function Batch({mesh}:{mesh:T.InstancedMesh}) {
+export function Batch({mesh}:{mesh:T.InstancedMesh}) {
   useEffect(()=>()=> {
     mesh.geometry.dispose()
     for(const m of [mesh.material].flat())m.dispose()
