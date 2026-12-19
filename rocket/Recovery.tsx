@@ -1,8 +1,10 @@
+import { retry, signed, type Launch, type Scores } from './mission'
+import { goal } from './sim'
 import { trial } from './brakeLab'
 import { missions } from '../physics/flight'
 import { useEffect, useRef, useState } from 'react'
 import { Ocean } from './Ocean'
-import { initial, step, pilot, grade, manual, type State } from './landing'
+import { initial, step, pilot, grade, landingMetrics, manual, type State } from './landing'
 import './recovery.css'
 type Mode = 'manual' | 'auto'
 const controls = [
@@ -79,19 +81,23 @@ function Debrief({ human, controller }: { human: State; controller: State }) {
 const experiments = [60, 24, 10].map(trial)
 function BrakeLab() {
   const [pick, choose] = useState<number>()
-  const run = experiments.find((v) => v.height === pick)
+  const [tested, setTested] = useState(false)
+  const run = tested && experiments.find((v) => v.height === pick)
   return (
     <div className="landing-advice brake-lab">
       <b>反推越早，落地就越轻吗？</b>
       <p>从同一高度下落，只改变开始按住反推的时机。猜一猜，哪个方案落地最慢？</p>
       <div>
         {experiments.map((e) => (
-          <button key={e.height} aria-pressed={e === run} onClick={() => choose(e.height)}>
+          <button key={e.height} aria-pressed={pick === e.height} onClick={() => { choose(e.height); setTested(false) }}>
             {e.height} m
           </button>
         ))}
       </div>
+      <button disabled={!pick} onClick={() => setTested(true)}>验证预测</button>
       {run ? (
+        <>
+          <p>触地速度 · {experiments.map(e => e.height + ' m → ' + e.impact.toFixed(1) + ' m/s').join(' ｜ ')}</p>
         <>
           <strong>
             {run.label} · 触地 {run.impact.toFixed(1)} m/s · 耗油 {Math.round(run.spent)}%
@@ -112,6 +118,7 @@ function BrakeLab() {
                   ' m/s。低速辅助随后减小推力，避免反向升空。'}
           </p>
         </>
+        </>
       ) : (
         <p>选择高度查看模拟结果。三次试验都不左右转向。</p>
       )}
@@ -127,7 +134,7 @@ const tip = (s: State, done: boolean, auto: boolean, first: number | null) => {
         ' m/s。试试在 24 m 按住空格，比较触地速度。'
       )
     if (Math.abs(s.x) > 8) return '落点超出安全区。反推时短按 A 或 D 修正横向漂移，接近中心时提前回正。'
-    if (s.fuel === 0) return '燃料提前耗尽。过早减速会延长悬空时间，让火箭消耗更多燃料。'
+    if (s.fuel <= 1e-6 && -s.vy > 3) return '燃料提前耗尽。过早减速会延长悬空时间，让火箭消耗更多燃料。下轮稍晚开始反推。'
     if (-s.vy > 3) return '触地时仍然太快。反推需要时间抵消向下的速度，下次提前一点开始减速。'
     if (Math.abs(s.angle) > 8 || Math.abs(s.vx) > 2)
       return '着陆时横移过快或倾角太大。倾斜会把部分推力分给水平方向，落地前要回正。'
@@ -143,7 +150,7 @@ const tip = (s: State, done: boolean, auto: boolean, first: number | null) => {
   if (s.fuel <= 0) return '燃料已耗尽，本轮将自由下降。'
   if (Math.abs(s.angle) > 5 && s.power > 0)
     return '倾斜让推力的一部分转向水平方向。它能修正偏移，也会削弱竖直方向的减速效果。'
-  if (Math.abs(s.power - .28)<.001) return '微推只能抵消一部分重力。观察下降速度，推力向上并不保证火箭立即减速，关键是合力方向。'
+  if (Math.abs(s.power - 0.28) < 0.001) return '微推抵消部分重力。比较推力、阻尼和重力的合力，判断下降速度会怎样变化。'
   if (s.power > 0)
     return -s.vy > 2
       ? '反推使合力向上，火箭仍向下运动，下降速度正在减小。重力一直存在，松开反推后速度会再次增大。'
@@ -151,11 +158,19 @@ const tip = (s: State, done: boolean, auto: boolean, first: number | null) => {
   if (s.y > 24) return '先让火箭下降。高度降到 24 m 附近时按住 W 或空格，低速辅助会自动收小推力。'
   return '按住反推减速。A、D 控制倾斜，S 切换微推。观察下降速度，争取低于 3 m/s。'
 }
-export function Recovery({ back }: { back: () => void }) {
+export function Recovery({ back, launch, scores, save }: {
+  back: () => void
+  launch?: Launch
+  scores: Scores
+  save: React.Dispatch<React.SetStateAction<Scores>>
+}) {
   const [state, draw] = useState(initial)
   const [mode, setMode] = useState<Mode>('manual')
   const [phase, setPhase] = useState<'ready' | 'running' | 'paused' | 'done'>('ready')
-  const [scores, save] = useState<Partial<Record<Mode, State>>>({})
+  const touches = useRef(new Map<number, string>())
+  function release(e: React.PointerEvent) {
+    touches.current.delete(e.pointerId)
+  }
   const keys = useRef(new Set<string>())
   const current = useRef(state)
   const first = useRef<number | null>(null)
@@ -167,13 +182,15 @@ export function Recovery({ back }: { back: () => void }) {
     auto = mode === 'auto'
   const result = grade(state)
   function start(next: Mode) {
+    save(old => retry(old, next))
+    touches.current.clear()
     keys.current.clear()
     first.current = null
     current.current = initial()
     draw(current.current)
     setMode(next)
     setPhase('running')
-    sky.current?.scrollIntoView({ block: 'nearest' })
+    sky.current?.parentElement?.scrollIntoView({ block: 'nearest' })
   }
   useEffect(() => {
     const el = sky.current!
@@ -214,8 +231,10 @@ export function Recovery({ back }: { back: () => void }) {
       debt += Math.min(0.1, (now - last) / 1000)
       last = now
       let s = current.current
+      const input = new Set([...held, ...touches.current.values()])
       while (debt >= 1 / 120 && s.y > 0) {
-        const cmd = auto ? pilot(s) : manual(s, held)
+        const cmd = auto ? pilot(s) : manual(s, input)
+        if (cmd.power > 0 && s.fuel > 0 && first.current === null) first.current = s.y
         s = step(s, cmd.power, cmd.turn, 1 / 120)
         debt -= 1 / 120
       }
@@ -231,6 +250,7 @@ export function Recovery({ back }: { back: () => void }) {
     id = requestAnimationFrame(frame)
     return () => {
       cancelAnimationFrame(id)
+      touches.current.clear()
       held.clear()
       window.removeEventListener('keydown', down)
       window.removeEventListener('keyup', up)
@@ -284,14 +304,14 @@ export function Recovery({ back }: { back: () => void }) {
             <button
               key={k}
               disabled={!running || auto}
-              className={keys.current.has(k) || (k === 'KeyW' && keys.current.has('Space')) ? 'active' : ''}
+              className={Array.from(touches.current.values()).includes(k) || keys.current.has(k) || (k === 'KeyW' && keys.current.has('Space')) ? 'active' : ''}
               onPointerDown={(e) => {
                 e.currentTarget.setPointerCapture(e.pointerId)
-                keys.current.add(k)
+                touches.current.set(e.pointerId, k)
               }}
-              onPointerUp={() => keys.current.delete(k)}
-              onPointerCancel={() => keys.current.delete(k)}
-              onLostPointerCapture={() => keys.current.delete(k)}
+              onPointerUp={release}
+              onPointerCancel={release}
+              onLostPointerCapture={release}
               onContextMenu={(e) => e.preventDefault()}
             >
               {name}
@@ -307,7 +327,7 @@ export function Recovery({ back }: { back: () => void }) {
           </button>
         </div>
         <p className="target">
-          最后 86 米 · 对准甲板，控制下降速度。偏移 ≤ 8 m、下降 ≤ 3 m/s、横速 ≤ 2 m/s、倾角 ≤ 8° 可完美着陆。
+          独立 86 米末段 · 独立燃料 · 缩放重力与线性阻尼 · 对准甲板，控制下降速度。偏移 ≤ 8 m、下降 ≤ 3 m/s、横速 ≤ 2 m/s、倾角 ≤ 8° 可完美着陆。
         </p>
         <div className="fuel-line">
           <span>回收燃料　{Math.round(state.fuel)}%</span>
@@ -319,10 +339,23 @@ export function Recovery({ back }: { back: () => void }) {
           <>
             <div className="landing-advice">
               <b>{done ? '着陆复盘' : auto ? '反馈控制' : '什么时候反推？'}</b>
+              {done && <div className="limit-grid">
+                {landingMetrics(state).map(([name, value, ideal, hard, unit]) => (
+                  <div key={name} className={value > ideal ? 'rk-no' : 'rk-ok'}>
+                    {name} {value.toFixed(2)} {unit} · {value > hard ? '超出硬着陆上限' : value > ideal ? '超出完美范围' : '达标'}（≤ {ideal} / {hard}）
+                  </div>
+                ))}
+                <small>按绝对值判定，括号内依次为完美、硬着陆上限。最差一项与余油影响得分。</small>
+              </div>}
               <p>{tip(state, done, auto, first.current)}</p>
             {done&&<button className="return-link" onClick={()=>{current.current=initial();draw(current.current);setMode('manual');setPhase('ready')}}>回看反推实验 →</button>}
             </div>
+          </>
+        )}
+        <div className="mission-report">
+            <strong>本轮任务报告</strong>
             <table className="landing-scores">
+              <caption>{launch ? '发射 ' + Math.round(launch.peak) + ' m · ' + (launch.peak >= goal ? '达标' : '未达标') : '未进行发射'}</caption>
               <thead>
                 <tr>
                   <th>同场对照</th>
@@ -345,8 +378,8 @@ export function Recovery({ back }: { back: () => void }) {
                 })}
               </tbody>
             </table>
-          </>
-        )}
+            {scores.manual && scores.auto && <b>手动 − 自动 {signed(grade(scores.manual).score - grade(scores.auto).score)} 分</b>}
+        </div>
         {done && scores.manual && scores.auto ? (
           <Debrief human={scores.manual} controller={scores.auto} />
         ) : (
