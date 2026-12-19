@@ -3,7 +3,7 @@ import type { MutableRefObject } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as T from 'three'
 import type { SceneProps } from '../shared/types'
-import { axleY, blocks, deckY, postOffset, makePlane, makeIsland, makeWater, makeRunway, makeAcademy, propX, propRadius, gateX } from './blocks'
+import { axleY, blocks, deckY, postOffset, makePlane, makeIsland, makeWater, makeRunway, makeAcademy, makeTower, propX, propRadius, gateX } from './blocks'
 import { makeApron, makeHangarWall, makeMeasure, makeTunnelFloor } from './lab'
 import type { Pose } from './tracking'
 import { Streamlines } from './Streamlines'
@@ -11,6 +11,7 @@ import { Streamlines } from './Streamlines'
 export const pins = [
   {mode:'workshop', name:'设计工坊', point:new T.Vector3(-15,7,-9)},
   {mode:'tunnel', name:'虚拟风洞', point:new T.Vector3(15,8,-9)},
+  {mode:'tower', name:'塔台', point:new T.Vector3(0,10.2,-11)},
   {mode:'flight', name:'极限试飞', point:new T.Vector3(3,.5,8)},
   {mode:'academy', name:'学习工坊', point:new T.Vector3(0,3.4,30.2)}] as const
 const orange='#ff7225', blue='#1186fe'
@@ -85,7 +86,7 @@ function Clouds(){
 }
 
 export function Island({design,onNavigate}:SceneProps) {
-  const earth=useMemo(makeIsland,[]), waves=useMemo(makeWater,[]), academy=useMemo(makeAcademy,[])
+  const earth=useMemo(makeIsland,[]), waves=useMemo(makeWater,[]), academy=useMemo(makeAcademy,[]), tower=useMemo(makeTower,[])
   const fan=useRef<T.Group>(null), radar=useRef<T.Group>(null)
   const details=useMemo(()=>({
     fan:blocks(b=>{
@@ -109,18 +110,103 @@ export function Island({design,onNavigate}:SceneProps) {
   })
   return <>
     <Batch mesh={waves}/><Batch mesh={earth}/><Batch mesh={academy}/>
+    <group position={[0,-.34,-11]}><Batch mesh={tower}/></group>
     <group ref={fan} position={[15,3.72,-4.04]}><Batch mesh={details.fan}/></group>
-    <group ref={radar} position={[0,13.45,-11]}><Batch mesh={details.radar}/></group>
+    <group ref={radar} position={[0,11.78,-11]}><Batch mesh={details.radar}/></group>
     <Turbine x={-24.5} z={-8.3} scale={.91}/>
     <Turbine x={23.5} z={-7.6}/>
     <group position={[0,deckY,4]}><Plane area={design.area} power={design.power}/></group>
     <Clouds/>
-    {pins.map(p=><mesh key={p.mode} position={p.mode==='flight'?[0,1.6,4]:p.mode==='academy'?[0,3.4,30.2]:[p.point.x,3,-9]}
+    {pins.map(p=><mesh key={p.mode} position={p.mode==='flight'?[0,1.6,4]:p.mode==='academy'?[0,3.4,30.2]:p.mode==='tower'?[0,5,-11]:[p.point.x,3,-9]}
       onClick={e=>{if(e.delta<5){e.stopPropagation();onNavigate(p.mode)}}}>
-      <boxGeometry args={p.mode==='flight'?[54,3.2,7]:p.mode==='academy'?[12,6.5,6.4]:[12,6,9]}/>
+      <boxGeometry args={p.mode==='flight'?[54,3.2,7]:p.mode==='academy'?[12,6.5,6.4]:p.mode==='tower'?[8,10,7]:[12,6,9]}/>
       <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false}/>
     </mesh>)}
   </>
+}
+
+// 塔台模块的室内视角。镜头进入顶层控制室，前方窗外能看到跑道，值班席位位于窗前。
+export function TowerScene(){
+  const room=useMemo(()=>blocks(b=>{
+    const floor='#263f50', wall='#476777', frame='#78909a', trim='#18374c'
+    b(0,-.16,0,25,.32,17,floor)
+    b(-12,0,-1,.6,7.7,16,wall); b(12,0,-1,.6,7.7,16,wall)
+    // 窗墙上下横梁与中间立柱，窗户本身使用透明材质绘制。
+    b(0,0,-8.2,25,2.0,.5,wall); b(0,6.9,-8.2,25,1.7,.5,wall)
+    // 控制室后墙和中央门框，转身后仍然处在完整房间里。
+    b(-9,0,8.2,6,7.7,.5,wall); b(9,0,8.2,6,7.7,.5,wall)
+    b(0,5.55,8.2,12,2.15,.5,wall)
+    b(0,0,8.2,3.2,4.95,.5,'#29495b')
+    b(-1.82,0,7.9,.16,5.2,.16,frame); b(1.82,0,7.9,.16,5.2,.16,frame)
+    b(0,5.08,7.9,3.8,.16,.16,frame)
+    b(-8,2.0,-8.2,.42,4.9,.65,frame); b(0,2.0,-8.2,.42,4.9,.65,frame); b(8,2.0,-8.2,.42,4.9,.65,frame)
+    b(0,2.0,-8.2,25,.18,.72,frame); b(0,4.35,-8.2,25,.18,.72,frame)
+    // 完整吊顶、结构梁和冷白灯板，转身抬头时仍能看到室内屋顶。
+    b(0,7.55,0,24,.34,16,'#315366')
+    for(const x of [-8,0,8]) b(x,7.34,0,.12,.06,15,'#3f6876')
+    for(const x of [-6,0,6]) b(x,7.34,-.8,2.5,.05,.9,'#a8e5df')
+    b(-11,4.8,-1, .2,1.8,6,frame); b(11,4.8,-1,.2,1.8,6,frame)
+    // 三个并排控制台，面向窗外跑道。
+    for(const x of [-5,0,5]){
+      b(x,1.05,-2.0,4.2,.18,1.25,'#8a623f')
+      b(x-.03,.45,-1.62,.18,1.05,.18,trim); b(x+.03,.45,-2.38,.18,1.05,.18,trim)
+      b(x,1.28,-2.03,1.65,.5,.08,'#102b3d')
+      b(x,1.36,-2.10,1.26,.06,.05,'#55d1d0')
+    }
+    // 无线电柜和状态灯。
+    b(-10,1.2,-3.7,1.4,2.2,.65,trim)
+    for(let i=0;i<4;i++) b(-10.3+i*.2,1.5,-4.05,.09,.09,.04,i%2?'#e8a23c':'#55d1d0')
+    // 窗外的跑道、进近灯和天空背景。
+    b(0,-.08,-12.0,21,.08,6,'#55777c')
+    b(0,-.02,-12.0,.16,.03,6,'#ffe8a0')
+    for(const x of [-8,-4,0,4,8]) b(x,.01,-11.9,.12,.04,1.2,'#fff7d1')
+    // 让跑道在窗外视线高度形成清晰的地平线带，第一人称镜头能直接看见。
+    b(0,.82,-12.08,21,1.35,.06,'#55777c')
+    b(0,.82,-12.13,.16,1.2,.04,'#ffe8a0')
+    for(const x of [-8,-4,4,8]) b(x,1.35,-12.15,.16,.08,.04,'#fff7d1')
+    b(0,2.52,-12.18,21,.72,.05,'#55777c')
+    b(0,2.52,-12.22,.12,.62,.03,'#ffe8a0')
+  }),[])
+  return <>
+    <Batch mesh={room}/>
+    {[-8,-0,8].map(x=><mesh key={x} position={[x,3.1,-8.48]}><boxGeometry args={[7.5,4.6,.04]}/><meshLambertMaterial color="#58b7d0" transparent opacity={.18}/></mesh>)}
+    <TowerCrew />
+  </>
+}
+
+// 控制台后的坐姿像素人物，臀部落在椅面，双脚落到地面。
+function PixelPerson({x,color,skin,rotation=0}:{x:number;color:string;skin:string;rotation?:number}){
+  return <group position={[x,0,-2.25]} rotation-y={rotation}>
+    <mesh position={[0,1.82,0]}><boxGeometry args={[.36,.36,.26]}/><meshLambertMaterial color={skin}/></mesh>
+    <mesh position={[0,1.35,0]}><boxGeometry args={[.52,.62,.3]}/><meshLambertMaterial color={color}/></mesh>
+    <mesh position={[-.3,1.35,.02]} rotation-z={-.25}><boxGeometry args={[.13,.4,.18]}/><meshLambertMaterial color={color}/></mesh>
+    <mesh position={[.3,1.35,.02]} rotation-z={.25}><boxGeometry args={[.13,.4,.18]}/><meshLambertMaterial color={color}/></mesh>
+    <mesh position={[-.15,.88,-.3]} rotation-x={Math.PI/2}><boxGeometry args={[.14,.55,.2]}/><meshLambertMaterial color="#21394d"/></mesh>
+    <mesh position={[.15,.88,-.3]} rotation-x={Math.PI/2}><boxGeometry args={[.14,.55,.2]}/><meshLambertMaterial color="#21394d"/></mesh>
+    <mesh position={[-.15,.42,-.63]} rotation-x={-.12}><boxGeometry args={[.14,.7,.2]}/><meshLambertMaterial color="#21394d"/></mesh>
+    <mesh position={[.15,.42,-.63]} rotation-x={-.12}><boxGeometry args={[.14,.7,.2]}/><meshLambertMaterial color="#21394d"/></mesh>
+    <mesh position={[-.15,.06,-.92]}><boxGeometry args={[.2,.1,.34]}/><meshLambertMaterial color="#142b3b"/></mesh>
+    <mesh position={[.15,.06,-.92]}><boxGeometry args={[.2,.1,.34]}/><meshLambertMaterial color="#142b3b"/></mesh>
+    <mesh position={[.26,1.82,.15]} rotation-z={-.25}><boxGeometry args={[.08,.24,.08]}/><meshLambertMaterial color="#263c4d"/></mesh>
+  </group>
+}
+
+function TowerChair({x}:{x:number}){
+  return <group position={[x,0,-2.85]}>
+    <mesh position={[0,.72,0]}><boxGeometry args={[1.05,.14,.9]}/><meshLambertMaterial color="#365667"/></mesh>
+    <mesh position={[0,1.25,-.38]}><boxGeometry args={[1.05,1.0,.14]}/><meshLambertMaterial color="#365667"/></mesh>
+    <mesh position={[-.38,.35,0]}><boxGeometry args={[.1,.7,.1]}/><meshLambertMaterial color="#203b4c"/></mesh>
+    <mesh position={[.38,.35,0]}><boxGeometry args={[.1,.7,.1]}/><meshLambertMaterial color="#203b4c"/></mesh>
+  </group>
+}
+
+function TowerCrew(){
+  return <group>
+    {[-3.2,0,3.2].map(x=><TowerChair key={x} x={x}/>)}
+    <PixelPerson x={-3.2} color="#1d6e91" skin="#f3bf8d" rotation={.38} />
+    <PixelPerson x={0} color="#e66542" skin="#e5a777" />
+    <PixelPerson x={3.2} color="#3f7f62" skin="#f0c296" rotation={-.38} />
+  </group>
 }
 
 function HangarWall({angle}:{angle:number}) {
@@ -164,8 +250,11 @@ function Track({pose,color}:{pose:Pose;color:string}){
     return l
   },[color])
   const pillar=useRef<T.Mesh>(null)
+  const lastSampleT=useRef(-1)
   useEffect(()=>()=>{line.geometry.dispose();line.material.dispose()},[line])
   useFrame(()=>{
+    if(pose.sample.t===lastSampleT.current)return
+    lastSampleT.current=pose.sample.t
     const attr=line.geometry.attributes.position as T.BufferAttribute
     let n=0
     for(const sp of pose.flight.samples){
