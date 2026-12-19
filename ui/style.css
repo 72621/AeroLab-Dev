@@ -216,6 +216,98 @@ form input { min-width: 0; flex: 1; border-radius: 8px; padding: 11px; border: 1
   nav .icon { display: none }
   nav button { font-size: 12px; padding-inline: 0 }
 }
+
+/* --- 塔台与空地通信 --- */
+.tower-module { display:flex; flex-direction:column; gap:12px; margin-top:4px; }
+.tower-status { display:flex; align-items:center; justify-content:space-between; padding:10px 12px; border:1px solid #c9d8d4; border-radius:9px; background:#eef8f4; font-size:13px; }
+.tower-status b { color:#14745b; font-size:12px; }
+.status-light { display:inline-block; width:8px; height:8px; margin-right:6px; border-radius:50%; background:#2fb879; box-shadow:0 0 0 3px #bfe8d2; }
+.tower-readouts { display:grid; grid-template-columns:repeat(4,1fr); gap:7px; }
+.tower-readouts div { padding:8px 7px; border-radius:8px; background:#f3f4ef; min-width:0; }
+.tower-readouts small, .tower-readouts strong { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.tower-readouts small { color:var(--muted); font-size:10px; }
+.tower-readouts strong { margin-top:3px; font-size:14px; }
+.tower-module h3 { margin:4px 0 0; font-size:16px; }
+.tower-flow { display:grid; grid-template-columns:repeat(4,1fr); gap:5px; }
+.tower-flow div { display:flex; flex-direction:column; gap:4px; align-items:center; text-align:center; padding:7px 3px; color:#829195; border:1px solid #dbe2df; border-radius:8px; font-size:10px; }
+.tower-flow div.active { color:#174a61; border-color:#93c8d2; background:#effbfc; }
+.tower-flow b { display:grid; place-items:center; width:20px; height:20px; border-radius:50%; color:#fff; background:#8da4a9; font-size:11px; }
+.tower-flow .active b { background:#268baa; }
+.tower-note { margin:0; color:var(--muted); font-size:12px; line-height:1.55; }
+.tower-channel { border:1px solid #d8d9ca; border-radius:9px; background:#fffdf2; padding:10px 12px; font-size:12px; line-height:1.5; }
+.tower-channel-head { display:flex; justify-content:space-between; color:#6a7b79; font-size:11px; border-bottom:1px dashed #d8d9ca; padding-bottom:5px; margin-bottom:6px; }
+.tower-channel p { margin:5px 0 0; }
+.tower-placeholder { color:var(--muted); font-style:italic; }
+.radio-line { padding-left:8px; border-left:3px solid #c7d2ce; }
+.radio-line.tower { color:#7d4f18; border-color:#e4ae43; }
+.radio-line.pilot { color:#17627a; border-color:#62b8ca; }
+.tower-actions { display:grid; grid-template-columns:repeat(3,1fr); gap:7px; }
+.tower-actions button { border:1px solid #c6d3d1; border-radius:7px; padding:8px 5px; font-size:12px; background:#f7faf8; color:#45616b; }
+.tower-actions button.selected { color:#143e55; border-color:#2a91aa; background:#e6f6f8; font-weight:700; }
+.tower-actions .primary { grid-column:1/-1; }
+.tower-briefing { display:flex; flex-direction:column; gap:3px; padding:9px 11px; border-left:4px solid #e5a22e; background:#fff8e1; font-size:12px; }
+.tower-briefing span { color:#4c6871; }
+.tower-briefing small { color:var(--muted); line-height:1.45; }
+@media(max-width:540px) {
+  .tower-readouts strong { font-size:12px; }
+  .tower-flow span { font-size:9px; }
+}
+
+/* 塔台控制室席位面板 */
+.tower-panel-head { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; padding-bottom:12px; border-bottom:1px solid #d9e1dc; }
+.tower-kicker { display:block; color:#4d91a0; font-size:10px; font-weight:800; letter-spacing:1.2px; }
+.tower-panel-head h2 { margin:3px 0 2px; font-size:25px; }
+.tower-panel-head p { margin:0; color:var(--muted); font-size:12px; }
+.tower-online { display:flex; align-items:center; gap:5px; padding:5px 8px; border-radius:999px; color:#17735d; background:#e9f6ee; font-size:11px; font-weight:800; white-space:nowrap; }
+.tower-online i { width:7px; height:7px; border-radius:50%; background:#31b477; box-shadow:0 0 0 3px #c6ead5; }
+.tower-kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
+.tower-kpis div { padding:8px 7px; border:1px solid #e2e6df; border-radius:8px; background:#f6f7f2; min-width:0; }
+.tower-kpis small,.tower-kpis strong { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.tower-kpis small { color:var(--muted); font-size:10px; }
+.tower-kpis strong { margin-top:3px; font-size:13px; }
+.tower-airspace { display:grid; grid-template-columns:auto auto 1fr; align-items:center; gap:8px; padding:9px 10px; border-radius:8px; color:#2b5a65; background:#edf8f5; font-size:12px; }
+.tower-airspace b { color:#18735c; font-size:11px; }
+.tower-airspace small { justify-self:end; color:var(--muted); font-size:10px; }
+.tower-section-title { display:flex; align-items:baseline; justify-content:space-between; }
+.tower-section-title h3 { margin:0; font-size:15px; }
+.tower-section-title span { color:var(--muted); font-size:11px; }
+.tower-steps { display:grid; grid-template-columns:repeat(4,1fr); gap:5px; }
+.tower-steps div { display:flex; flex-direction:column; align-items:center; gap:3px; padding:6px 2px; border:1px solid #dce3df; border-radius:7px; color:#839397; font-size:10px; }
+.tower-steps div.active { border-color:#8cc9d1; color:#1d6172; background:#f0fbfb; }
+.tower-steps b { display:grid; place-items:center; width:19px; height:19px; border-radius:50%; color:#fff; background:#91a7ab; font-size:10px; }
+.tower-steps div.active b { background:#268da8; }
+.radio-card { overflow:hidden; border:1px solid #d9d8c9; border-radius:10px; background:#fffdf5; }
+.radio-card-head { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:9px 11px; border-bottom:1px solid #ebe7d6; }
+.radio-card-head div { display:flex; flex-direction:column; gap:2px; }
+.radio-card-head span { color:var(--muted); font-size:10px; }
+.radio-card-head strong { color:#173d54; font-size:13px; }
+.radio-card-head em { color:#a06d20; font-size:10px; font-style:normal; font-weight:800; white-space:nowrap; }
+.radio-transcript { min-height:88px; max-height:150px; overflow:auto; padding:8px 11px; }
+.radio-transcript p { margin:5px 0; font-size:12px; line-height:1.45; }
+.radio-empty { color:var(--muted); font-style:italic; }
+.radio-line { display:grid; grid-template-columns:42px 1fr; gap:6px; padding-left:7px; border-left:3px solid #c7d2ce; }
+.radio-line b { font-size:11px; }
+.radio-line.tower { border-color:#4fa5b2; color:#1a5668; }
+.radio-line.tower b { color:#18798a; }
+.radio-line.pilot { border-color:#e0a04a; color:#73501e; }
+.radio-line.pilot b { color:#a86b19; }
+.radio-next { width:100%; padding:9px; border-top:1px solid #ebe7d6; background:#f5f9f6; color:#194c5c; font-size:12px; font-weight:800; }
+.radio-next:hover { background:#eaf5f2; }
+.tower-phase-buttons { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+.tower-phase-buttons button { display:flex; flex-direction:column; align-items:flex-start; gap:2px; padding:7px 8px; border:1px solid #d5dfdc; border-radius:7px; background:#fff; color:#58717a; text-align:left; }
+.tower-phase-buttons button.selected { border-color:#2a9ab0; background:#eaf7f8; color:#174f61; }
+.tower-phase-buttons b { font-size:12px; }
+.tower-phase-buttons small { color:var(--muted); font-size:10px; }
+.tower-briefing { display:flex; flex-direction:column; gap:3px; padding:9px 10px; border-left:3px solid #55a7a8; border-radius:0 7px 7px 0; background:#f0f8f5; }
+.tower-briefing span { color:#3f7e82; font-size:10px; font-weight:800; letter-spacing:.4px; }
+.tower-briefing strong { color:#254c59; font-size:11px; }
+.tower-briefing small { color:var(--muted); font-size:10px; line-height:1.4; }
+@media(max-width:540px) {
+  .tower-panel-head h2 { font-size:21px; }
+  .tower-kpis strong { font-size:12px; }
+  .tower-airspace { grid-template-columns:auto auto; }
+  .tower-airspace small { grid-column:1/-1; justify-self:start; }
+}
 @media(max-width:380px) {
   .pin span { display: none }
   .history { white-space: normal }

@@ -7,6 +7,8 @@ import { deckY } from '../scene/blocks'
 import type { Pose } from '../scene/tracking'
 import type { Design, Flight, Mission } from '../shared/types'
 
+const ManualWorld=React.memo(World)
+
 // 仪表刷新率：物理每帧都跑（RAF 60fps），3D 场景通过 live 引用直驱每显示帧更新，
 // React 只按 GAUGE_MS 刷新仪表，避免每帧重建 3D 场景对象导致卡顿。
 const GAUGE_MS = 33
@@ -65,6 +67,7 @@ export default function ManualFlight({ mission, design, wind = 0 }: { mission: M
   }, [])
 
   const setPitch = useCallback((v: 0 | 1 | -1) => { pitchRef.current = v }, [])
+  const noopNavigate = useCallback(() => {}, [])
 
   useEffect(() => {
     function down(e: KeyboardEvent) {
@@ -129,8 +132,8 @@ export default function ManualFlight({ mission, design, wind = 0 }: { mission: M
   return (
     <div className="manual">
       <div className="manual-scene">
-        <World mode="flight" mission={mission} design={design} windSpeed={wind}
-          primary={primary} time={0} live={liveRef} resetView={0} onNavigate={() => {}} />
+        <ManualWorld mode="flight" mission={mission} design={design} windSpeed={wind}
+          primary={primary} time={0} live={liveRef} resetView={0} onNavigate={noopNavigate} />
         <span className="manual-hint">临界迎角 {criticalAngle}°</span>
         <span className={'manual-state' + (state.finished ? (state.passed ? '' : ' warn') : state.stalled ? ' warn' : '')}>{status}</span>
       </div>

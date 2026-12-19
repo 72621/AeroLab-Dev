@@ -4,7 +4,7 @@ import { Canvas, useFrame } from '@react-three/fiber'
 import * as T from 'three'
 import type { Mode, SceneProps } from '../shared/types'
 import { criticalAngle } from '../physics/flight'
-import { Airstrip, Island, pins, WindTunnel, Workshop } from './Models'
+import { Airstrip, Island, pins, TowerScene, WindTunnel, Workshop } from './Models'
 import { Academy } from './Academy'
 import { exhibits, MAP, spawn } from './academyKit'
 import type { ExhibitId } from './academyKit'
@@ -19,7 +19,8 @@ const home:Record<Mode,View>={
   tunnel:{yaw:.24,pitch:.132,zoom:1},
   flight:{yaw:.32,pitch:.32,zoom:1},
   // 学习工坊第一人称：yaw=0 正对黑板，pitch 为视线高度偏置。
-  academy:{yaw:0,pitch:.02,zoom:1}
+  academy:{yaw:0,pitch:.02,zoom:1},
+  tower:{yaw:0,pitch:.12,zoom:1}
 }
 // 基地全景：扩大到包含北侧大陆与南侧学习工坊后的岛屿范围。
 const baseYaw=.29, basePitch=.59, baseSize=86
@@ -28,18 +29,22 @@ const baseYaw=.29, basePitch=.59, baseSize=86
 type RigProps = {
   mode:Mode
   rig:MutableRefObject<View>
+  towerPlayer:MutableRefObject<TowerPlayer>
   labels:MutableRefObject<(HTMLElement|null)[]>
   planes:Pose[]
+  live?:boolean
 }
-function Rig({mode,rig,labels,planes}:RigProps){
+type TowerPlayer = View & { x:number; y:number; z:number }
+const towerStart:TowerPlayer={x:0,y:2.35,z:4.5,yaw:0,pitch:.12,zoom:1}
+function Rig({mode,rig,towerPlayer,labels,planes,live}:RigProps){
   const target=useMemo(()=>new T.Vector3(),[])
   const pt=useMemo(()=>new T.Vector3(),[])
   const light=useRef<T.DirectionalLight>(null)
   const focus=useMemo(()=>new T.Object3D(),[])
-  const radius=mode==='base'?70:mode==='workshop'?16:mode==='academy'?22:39
+  const radius=mode==='base'?70:mode==='workshop'?16:mode==='academy'?22:mode==='tower'?18:39
   useFrame(({size,camera})=>{
     const {width:w,height:h}=size
-    const view=mode==='flight'?flightView(planes,rig.current):rig.current
+    const view=mode==='flight'?flightView(planes,rig.current):mode==='tower'?towerPlayer.current:rig.current
     const {yaw,pitch,zoom}=view
     target.set(0,2,0)
     let scale=Math.min(w/76,h/45)*zoom
@@ -52,6 +57,10 @@ function Rig({mode,rig,labels,planes}:RigProps){
       target.set(0,0,0)
       scale=Math.min(w/18,h/10.4)*zoom
     }
+    if(mode==='tower'){
+      target.set(0,3,-1.5)
+      scale=Math.min(w/32,h/18)*zoom
+    }
     if(mode==='flight'){
       const frame=flightFrame(planes,view,w,h)
       scale=frame.scale
@@ -63,6 +72,19 @@ function Rig({mode,rig,labels,planes}:RigProps){
     }
     if(mode==='academy'){
       // 学习工坊展厅为第一人称：相机由 Academy 的玩家控制接管，此处不设置环绕机位。
+      return
+    }
+    if(mode==='tower'){
+      // 控制室固定站位的第一人称机位，拖动鼠标改变视线。
+      const player=towerPlayer.current
+      const eye=new T.Vector3(player.x,player.y,player.z)
+      const look=new T.Vector3(Math.sin(player.yaw),Math.sin(player.pitch-.22),-Math.cos(player.yaw)).normalize()
+      camera.position.copy(eye)
+      camera.lookAt(eye.clone().add(look.multiplyScalar(24)))
+      const perspective=camera as T.PerspectiveCamera
+      perspective.fov=T.MathUtils.clamp(68/player.zoom,44,76)
+      perspective.updateProjectionMatrix()
+      camera.updateMatrixWorld()
       return
     }
     camera.zoom=scale
@@ -101,7 +123,7 @@ function Rig({mode,rig,labels,planes}:RigProps){
   return <>
     <ambientLight intensity={.59} color="#fff1db"/>
     <hemisphereLight args={['#edfaff','#a4c9ff',1.12]}/>
-    <directionalLight ref={light} target={focus} castShadow={mode!=='tunnel'}
+    <directionalLight ref={light} target={focus} castShadow={mode!=='tunnel'&&!live}
       shadow-mapSize-width={1024} shadow-mapSize-height={1024} shadow-bias={-.00012}
       shadow-normalBias={.028} shadow-camera-left={-radius} shadow-camera-right={radius}
       shadow-camera-bottom={-radius} shadow-camera-top={radius} shadow-camera-far={170}
@@ -122,6 +144,7 @@ export function World(props:SceneProps & {onLesson?:(id:ExhibitId)=>void;live?:{
   const {mode,resetView,onNavigate,design,primary,comparison,time,live}=props
   const el=useRef<HTMLDivElement>(null)
   const rig=useRef<View>({...home[mode]})
+  const towerPlayer=useRef<TowerPlayer>({...towerStart})
   const labels=useRef<(HTMLElement|null)[]>([])
   const fingers=useRef(new Map<number,{x:number;y:number}>())
   const [supported]=useState(()=>!!document.createElement('canvas').getContext('webgl2'))
@@ -133,9 +156,12 @@ export function World(props:SceneProps & {onLesson?:(id:ExhibitId)=>void;live?:{
       ?[poseAt(primary,time,1),poseAt(comparison,time,-1)]
       :[poseAt(primary,time,0)]
   },[mode,primary,comparison,time,live,live?.current])
-  function reset(){rig.current={...home[mode]}}
+  function reset(){
+    if(mode==='tower')towerPlayer.current={...towerStart}
+    else rig.current={...home[mode]}
+  }
   function zoom(factor:number){
-    const v=rig.current
+    const v=mode==='tower'?towerPlayer.current:rig.current
     v.zoom=T.MathUtils.clamp(v.zoom*factor,.73,2.4)
   }
   useLayoutEffect(()=>{
@@ -157,7 +183,7 @@ export function World(props:SceneProps & {onLesson?:(id:ExhibitId)=>void;live?:{
       const before=Math.hypot(other.x-prev.x,other.y-prev.y)
       if(before>4)zoom(Math.hypot(other.x-x,other.y-y)/before)
     }else{
-      const v=rig.current
+      const v=mode==='tower'?towerPlayer.current:rig.current
       v.yaw-=(x-prev.x)*.008
       v.pitch=T.MathUtils.clamp(v.pitch+(y-prev.y)*.006,.065,1.51)
     }
@@ -171,18 +197,21 @@ export function World(props:SceneProps & {onLesson?:(id:ExhibitId)=>void;live?:{
       fingers.current.set(e.pointerId,{x:e.clientX,y:e.clientY})
       if(e.target instanceof HTMLCanvasElement)e.target.setPointerCapture(e.pointerId)
     }} onPointerMove={mode==='academy'?undefined:move} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}>
-      <Canvas key={mode==='academy'?'academy':'world'} orthographic={mode!=='academy'}
-        shadows="basic"
+      <Canvas key={mode==='academy'?'academy':mode==='tower'?'tower':'world'} orthographic={mode!=='academy'&&mode!=='tower'}
+        shadows={live?.current?false:'basic'}
         camera={mode==='academy'
           ?{fov:65,near:.05,far:80,position:[spawn.x,MAP.eye,spawn.z]}
+          :mode==='tower'
+            ?{fov:68,near:.05,far:120,position:[0,2.35,4.5]}
           :{near:.1,far:480,position:[35,65,100]}} dpr={1}
-        gl={{antialias:mode==='academy',alpha:true,powerPreference:'high-performance'}}>
+        gl={{antialias:mode==='academy'&&!live?.current,alpha:true,powerPreference:'high-performance'}}>
         {mode==='academy'
           ?<Academy {...props} onHit={setHit} onLesson={props.onLesson}/>
-          :<Rig key={mode} mode={mode} planes={planes} rig={rig} labels={labels}/>}
+          :<Rig key={mode} mode={mode} planes={planes} rig={rig} towerPlayer={towerPlayer} labels={labels} live={!!live?.current}/>}
         {mode==='base'&&<Island {...props}/>}
         {mode==='workshop'&&<Workshop {...props}/>}
         {mode==='tunnel'&&<WindTunnel {...props}/>}
+        {mode==='tower'&&<TowerScene/>}
         {mode==='flight'&&<Airstrip obstacle={props.mission.obstacle} planes={planes}/>}
       </Canvas>
     </div>:<div className="unsupported">当前浏览器未启用 WebGL 2。仍可用参数面板和数据曲线完成实验。</div>}
