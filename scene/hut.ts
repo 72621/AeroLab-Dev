@@ -1,12 +1,17 @@
 import { blocks } from './blocks'
-export function makeHut(id: number, color: string) {
+export function makeHut(id: number, color: string, lit=false) {
   return blocks((box) => {
     const b: import('./blocks').Box = (x, y, z, w, h, depth, c, ...angles) =>
       box(x, (y - h / 2) * 0.68, z, w, h * 0.68, depth, c, ...angles)
     const w = '#f2ead8',
-      g = '#58a6e8',
+      g = lit?'#ffdf58':'#58a6e8',
       d = '#2e2a28',
       s = '#9c6b3e'
+    if(lit){
+      b(-3.8,7,3,0.14,4,.14,d)
+      b(-3.15,8.7,3,1.4,1.35,.22,'#ffbc16')
+      b(-3.1,8.7,3.14,.55,.6,.1,'#fff9de')
+    }
     b(0, 3, 0, 8, 6, 6, w)
     b(-3.1, 3.5, 3.02, 1, 2, 0.2, g)
     b(3.1, 3.5, 3.02, 1, 2, 0.2, g)

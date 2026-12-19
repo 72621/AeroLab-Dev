@@ -1,3 +1,4 @@
+import {PowerExperiment} from './PowerExperiment'
 import { useState } from 'react'
 import type { Design, Mission } from '../shared/types'
 import { ranges, thrustAt, criticalAngle, simulate } from '../physics/flight'
@@ -10,6 +11,8 @@ type Props = {
   mission: Mission
   windSpeed: number
   onTrial: (plane: Design) => void
+  earned:boolean
+  award:()=>void
   next: () => void
 }
 const explanations = {
@@ -24,7 +27,7 @@ const explanations = {
     criticalAngle +
     '° 时升力系数最高，再抬高机头会使上翼面气流大范围分离，升力反而下降。',
 }
-export function Takeoff({ design, mission, windSpeed, onTrial, next }: Props) {
+export function Takeoff({ design, mission, windSpeed, onTrial, next,earned,award }: Props) {
   const [plane, set] = useState(design)
   const [speed, setSpeed] = useState(windSpeed)
   const [focus, select] = useState<keyof typeof explanations>('lift')
@@ -61,6 +64,9 @@ export function Takeoff({ design, mission, windSpeed, onTrial, next }: Props) {
           ))}
         </div>
         <div className="speed-lab">
+          <section className="lift-meter" aria-label="升力与重力对比">
+            <i style={{width:Math.min(100,ratio*50)+'%'}}/><b/>
+          </section>
           <label className="slider">
             <span>
               假设空速 · 观察四个力<output>{speed} m/s</output>
@@ -78,9 +84,10 @@ export function Takeoff({ design, mission, windSpeed, onTrial, next }: Props) {
             />
           </label>
           <div>
-            升力达到重力的 <b>{(ratio * 100).toFixed(0)}%</b>　·　平衡所需空速 <b>{needed.toFixed(1)} m/s</b>
+            黄线为重力 · 升力达到重力的 <b>{(ratio * 100).toFixed(0)}%</b>　·　平衡所需空速 <b>{needed.toFixed(1)} m/s</b>
           </div>
         </div>
+        <PowerExperiment {...{plane,speed,limit:mission.powerCap,earned,award}}/>
         <section className="mentor">
           <img src={gull} alt="" />
           <div className="message">

@@ -1,3 +1,5 @@
+import { makeCadet } from './cadet'
+import gull from '../ui/gull.svg'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { useMemo, useRef, useState, useEffect } from 'react'
 import { Vector3, MathUtils } from 'three'
@@ -6,13 +8,17 @@ import { makeHut } from './hut'
 import { makeCampus } from './campus'
 
 const colors = ['#ff8936', '#219ddd', '#f15553', '#11b99d', '#9073e2', '#ebaf25']
-type Props = { names: string[]; done: boolean[]; open: (id: number) => void }
+type Props = { names: string[]; questions: string[]; done: boolean[]; open: (id: number) => void }
 const start = { yaw: 0.16, pitch: 0.68, scale: 1 }
 function Village({
   pins,
+  done,
+  stop,
   view,
   open,
 }: {
+  done: boolean[]
+  stop: number
   pins: (HTMLButtonElement | null)[]
   view: typeof start
   open: Props['open']
@@ -24,17 +30,55 @@ function Village({
   const houses = useMemo(
     () =>
       colors.map((color, i) => ({
-        mesh: makeHut(i, color),
+        mesh: makeHut(i, color, done[i]),
         point: new Vector3(
           ((i % cols) - (cols - 1) / 2) * 16,
           0,
           (Math.floor(i / cols) - (6 / cols - 1) / 2) * 16,
         ),
       })),
-    [cols],
+    [cols, done],
   )
+  const avatar = useMemo(() => makeCadet('#1364a2'), [])
+  const walker = useRef<import('three').Group>(null)
+  const path = useRef<Vector3[]>([])
+  const previous = useRef(stop)
+  useEffect(() => {
+    const actor = walker.current!
+    const dest = houses[stop].point.clone().add(new Vector3(5.2, 0.1, 5))
+    const old = previous.current
+    previous.current = stop
+    path.current = []
+    if (old === stop || window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+      actor.position.copy(dest)
+    else {
+      if (Math.abs(actor.position.z - dest.z) > 1) {
+        const lane = actor.position.x > 5.2 ? actor.position.x - 13.2 : actor.position.x + 2.8
+        const x = MathUtils.clamp(lane, -(cols - 1) * 8, (cols - 1) * 8)
+        path.current.push(new Vector3(x, 0.1, actor.position.z), new Vector3(x, 0.1, dest.z))
+      }
+      path.current.push(dest)
+    }
+    invalidate()
+  }, [stop, houses, cols, invalidate])
   const projected = useMemo(() => new Vector3(), [])
-  useFrame(({ camera, size }) => {
+  useFrame(({ camera, size }, dt) => {
+    const actor = walker.current
+    const target = path.current[0]
+    if (actor && target) {
+      const dist = actor.position.distanceTo(target)
+      const step = Math.min(0.05, dt) * 32
+      if (dist <= step) {
+        actor.position.copy(target)
+        path.current.shift()
+        actor.rotation.y = 0
+      } else {
+        actor.rotation.y = Math.atan2(target.x - actor.position.x, target.z - actor.position.z)
+        actor.position.lerp(target, step / dist)
+        actor.position.y = 0.1 + Math.abs(Math.sin(dist)) * 0.28
+      }
+      invalidate()
+    }
     const { yaw, pitch, scale } = view
     camera.position.setFromSphericalCoords(120, Math.PI / 2 - pitch - (cols === 2 ? 0.23 : 0), yaw)
     camera.position.y += 2.6
@@ -72,6 +116,13 @@ function Village({
         shadow-camera-far={130}
       />
       <Batch mesh={campus} />
+      <group ref={walker} scale={1.18}>
+        <Batch mesh={avatar} />
+        <mesh rotation-x={-Math.PI / 2}>
+          <ringGeometry args={[0.96, 1.23, 12]} />
+          <meshBasicMaterial color="#fff675" />
+        </mesh>
+      </group>
       {cols === 3 && (
         <group scale={0.48} position={[-6, 0.14, 0]}>
           <Plane area={15} paused />
@@ -102,7 +153,22 @@ function Village({
     </>
   )
 }
-export function LearningIsland({ names, done, open }: Props) {
+export function LearningIsland({ names, done, open, questions }: Props) {
+  const [stop, go] = useState(() => Math.max(0, done.indexOf(false)))
+  function move(step: number) {
+    go((s) => (s + step + names.length) % names.length)
+  }
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if (e.altKey || e.ctrlKey || e.metaKey || document.querySelector('dialog[open]')) return
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.preventDefault()
+        if (!e.repeat) move(e.key === 'ArrowRight' ? 1 : -1)
+      }
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [names.length])
   const pins = useRef<(HTMLButtonElement | null)[]>([])
   const stage = useRef<HTMLDivElement>(null)
   const [supported] = useState(() => !!document.createElement('canvas').getContext('webgl2'))
@@ -152,7 +218,7 @@ export function LearningIsland({ names, done, open }: Props) {
               gl={{ antialias: false }}
               camera={{ far: 400 }}
             >
-              <Village pins={pins.current} view={view} open={open} />
+              <Village done={done} stop={stop} pins={pins.current} view={view} open={open} />
             </Canvas>
           </div>
         )}
@@ -160,6 +226,7 @@ export function LearningIsland({ names, done, open }: Props) {
           {names.map((name, i) => (
             <button
               key={name}
+              data-active={i === stop}
               ref={(el) => {
                 pins.current[i] = el
               }}
@@ -174,7 +241,7 @@ export function LearningIsland({ names, done, open }: Props) {
         </div>
         {supported && (
           <>
-            <div className="gesture">拖动旋转 · 点小屋上课</div>
+            <div className="gesture">拖动旋转 · ← → 探索</div>
             <div className="camera-tools">
               <button aria-label="放大" onClick={() => zoom(1.12)}>
                 +
@@ -188,6 +255,24 @@ export function LearningIsland({ names, done, open }: Props) {
             </div>
           </>
         )}
+      </div>
+      <div className="guide-strip">
+        <img src={gull} alt="小鸥" />
+        <div aria-live="polite">
+          <strong>
+            小鸥教员 · {names[stop]} {done[stop] ? '★ 已获章' : ''}
+          </strong>
+          <p>{questions[stop]}</p>
+        </div>
+        <button aria-label="上一栋" onClick={() => move(-1)}>
+          ‹
+        </button>
+        <button aria-label="下一栋" onClick={() => move(1)}>
+          ›
+        </button>
+        <button className="primary" onClick={() => open(stop)}>
+          {done[stop] ? '再练一次' : '进入小屋'} →
+        </button>
       </div>
     </div>
   )

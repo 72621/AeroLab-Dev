@@ -1,3 +1,4 @@
+import {Passport} from './Passport'
 import {LearningIsland} from '../scene/LearningIsland'
 import {Takeoff} from './TakeoffLesson'
 import { useState } from 'react'
@@ -82,6 +83,14 @@ function Curve({lesson,value,design,windSpeed,mission,setValue}:Props & {
 
 export function LearningWorkshop(props:Props){
   const {design,windSpeed,mission,onApply,progress,onProgress}=props
+  const [intro,setIntro]=useState(()=>{try{return localStorage.getItem('aerolab-takeoff-v1')==='1'}catch{return false}})
+  const [observed,setObserved]=useState(false)
+  const names=['起飞原理',...lessons.map(l=>l.name)]
+  const done=[intro,...lessons.map(l=>progress.includes(l.id))]
+  function award(){
+    setIntro(true)
+    try{localStorage.setItem('aerolab-takeoff-v1','1')}catch{/* 保留本次课程进度 */}
+  }
   const [index,setIndex]=useState(-1)
   const [map,setMap]=useState(true)
   const [tour,setTour]=useState(false)
@@ -98,13 +107,23 @@ export function LearningWorkshop(props:Props){
     setTour(false)
     setIndex(i)
     setAnswer(undefined)
+    setObserved(false)
     if(i>=0)setValue(initialValue(lessons[i],design,windSpeed))
     window.scrollTo(0,0)
+  }
+  function experiment(v:number){
+    if(v===value)return
+    setValue(v)
+    setObserved(true)
+    if(correct)earn()
   }
   function respond(i:number){
     setAnswer(i)
     if(lesson.angles)setValue(lesson.angles[i])
-    if(i!==lesson.correct||complete)return
+    if(i===lesson.correct&&observed)earn()
+  }
+  function earn(){
+    if(complete)return
     const next=[...progress,lesson.id]
     onProgress(next)
     saveProgress(next)
@@ -113,17 +132,17 @@ export function LearningWorkshop(props:Props){
     <div className="course-bar school-title">
       <h1><Book/>学习岛</h1>
       <p>从「起飞原理」出发，动手做五个飞行实验。</p>
-      <strong>实验 {progress.length} / {lessons.length}</strong>
+      <Passport names={names} done={done} open={id=>choose(id-1)}/>
       <button className="tour-switch" onClick={()=>setTour(true)}>漫游展区</button>
       <button className="tour-switch" onClick={()=>props.onNavigate('base')}>返回基地</button>
     </div>
-    <LearningIsland names={['起飞原理',...lessons.map(l=>l.name)]} done={[false,...lessons.map(l=>progress.includes(l.id))]} open={id=>choose(id-1)}/>
+    <LearningIsland names={names} done={done} questions={['飞机为什么能起飞？',...lessons.map(l=>l.title)]} open={id=>choose(id-1)}/>
   </section>
   return <section className="learning" aria-label="学习工坊">
     <div className="course-bar">
       <h1><Book/>学习工坊</h1>
       <div className="course-list" role="group" aria-label="选择课程">
-        <button aria-pressed={!tour&&index===-1} onClick={()=>choose(-1)}><span>导学</span>起飞原理</button>
+        <button aria-pressed={!tour&&index===-1} onClick={()=>choose(-1)}><span className={intro?'earned':''}>{intro?'✓':'导学'}</span>起飞原理</button>
         {lessons.map((item,i)=><button key={item.id} aria-pressed={!tour&&index===i} onClick={()=>choose(i)}>
           <span className={progress.includes(item.id)?'earned':''}>{progress.includes(item.id)?'✓':'0'+(i+1)}</span>{item.name}
         </button>)}
@@ -135,7 +154,7 @@ export function LearningWorkshop(props:Props){
     </div>
     {tour?<div className="viewer tour">
       <World {...props} onLesson={id=>choose(lessons.findIndex(item=>item.id===id))}/>
-    </div>:index<0?<Takeoff {...{design,mission,windSpeed,onTrial:props.onTrial}} next={()=>choose(0)}/>:<div className="classroom">
+    </div>:index<0?<Takeoff award={award} earned={intro} {...{design,mission,windSpeed,onTrial:props.onTrial}} next={()=>choose(0)}/>:<div className="classroom">
       <section className="bench" aria-label="飞行实验台">
         <h2 className="compact-question">{lesson.title}</h2>
         <Coast design={data.plane} wind={data.wind}/>
@@ -150,9 +169,9 @@ export function LearningWorkshop(props:Props){
           <label htmlFor="study-slider">{label} <i>{symbol}</i><output>{value} {unit}</output></label>
           <input id="study-slider" aria-label={label} type="range" min={min} max={max} value={value}
             style={{backgroundSize:(value-min)/(max-min)*100+'% 100%'}}
-            onChange={e=>setValue(e.target.valueAsNumber)}/>
+            onChange={e=>experiment(e.target.valueAsNumber)}/>
           <div className="presets"><span>快速对比</span>{lesson.examples.map(v=>
-            <button key={v} onClick={()=>setValue(v)} aria-pressed={value===v}>{v}{unit}</button>)}
+            <button key={v} onClick={()=>experiment(v)} aria-pressed={value===v}>{v}{unit}</button>)}
             <button className="reset" onClick={()=>setValue(initialValue(lesson,design,windSpeed))}>↺ 重置</button>
           </div>
         </div>
@@ -166,7 +185,7 @@ export function LearningWorkshop(props:Props){
       <article className="notebook">
         <div className="lesson-meta">
           <strong>第 0{index+1} 课{complete?' · 已掌握':''}</strong>
-          <span>{progress.length===lessons.length?'全部完成':'学习进度'}　{progress.length} / {lessons.length}</span>
+          <span>{progress.length===lessons.length?'专题完成':'专题进度'}　{progress.length} / {lessons.length}</span>
           <div aria-hidden="true">{lessons.map(l=><i key={l.id} className={progress.includes(l.id)?'done':''}/>)}</div>
         </div>
         <h2>{lesson.title}</h2>
@@ -177,9 +196,9 @@ export function LearningWorkshop(props:Props){
             className={answer===i?correct?'right':'wrong':''} onClick={()=>respond(i)}>
             <b>{answer===i?correct?'✓':'×':'ABC'[i]}</b>{a}</button>)}</div>
           <p role="status" className={answer===undefined?'':correct?'good':'warn'}>{answer===undefined?
-            '点击选项做预测，再拖动曲线或滑杆验证。':correct?'答对了！'+lesson.explanation:lesson.retry}</p>
+            '点击选项做预测，再拖动曲线或滑杆验证。':correct?(complete?'★ 已获章！'+lesson.explanation:'预测正确！再调一次滑杆或点快速对比，验证后领章。'):lesson.retry}</p>
         </div>
-        <Curve {...props} lesson={lesson} value={value} setValue={setValue}/>
+        <Curve {...props} lesson={lesson} value={value} setValue={experiment}/>
         <div className="buttons">
           <button className="secondary" onClick={()=>onApply(data.plane,data.wind)}>应用到风洞</button>
           <button className="primary" onClick={()=>{
