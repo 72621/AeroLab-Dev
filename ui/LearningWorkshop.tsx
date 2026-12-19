@@ -1,3 +1,5 @@
+import {LearningIsland} from '../scene/LearningIsland'
+import {Takeoff} from './TakeoffLesson'
 import { useState } from 'react'
 import { criticalAngle } from '../physics/flight'
 import { Coast } from '../scene/Coast'
@@ -11,6 +13,7 @@ import { compareReading } from './comparison'
 import './learning.css'
 
 type Props=SceneProps & {
+  onTrial:(plane:Design)=>void
   onApply:(plane:Design,wind:number)=>void
   onAsk:()=>void
   progress:ExhibitId[]
@@ -79,21 +82,23 @@ function Curve({lesson,value,design,windSpeed,mission,setValue}:Props & {
 
 export function LearningWorkshop(props:Props){
   const {design,windSpeed,mission,onApply,progress,onProgress}=props
-  const [index,setIndex]=useState(0)
+  const [index,setIndex]=useState(-1)
+  const [map,setMap]=useState(true)
   const [tour,setTour]=useState(false)
   const [answer,setAnswer]=useState<number>()
   const [value,setValue]=useState(()=>initialValue(lessons[0],design,windSpeed))
-  const lesson=lessons[index]
+  const lesson=lessons[Math.max(0,index)]
   const {min,max,label,unit,symbol}=variables[lesson.variable]
   const data=sample(lesson,design,windSpeed,mission,value)
   const complete=progress.includes(lesson.id)
   const correct=answer===lesson.correct
   const last=index===lessons.length-1
   function choose(i:number){
+    setMap(false)
     setTour(false)
     setIndex(i)
     setAnswer(undefined)
-    setValue(initialValue(lessons[i],design,windSpeed))
+    if(i>=0)setValue(initialValue(lessons[i],design,windSpeed))
     window.scrollTo(0,0)
   }
   function respond(i:number){
@@ -104,22 +109,33 @@ export function LearningWorkshop(props:Props){
     onProgress(next)
     saveProgress(next)
   }
+  if(map&&!tour)return <section className="learning" aria-label="学习工坊">
+    <div className="course-bar school-title">
+      <h1><Book/>学习岛</h1>
+      <p>从「起飞原理」出发，动手做五个飞行实验。</p>
+      <strong>实验 {progress.length} / {lessons.length}</strong>
+      <button className="tour-switch" onClick={()=>setTour(true)}>漫游展区</button>
+      <button className="tour-switch" onClick={()=>props.onNavigate('base')}>返回基地</button>
+    </div>
+    <LearningIsland names={['起飞原理',...lessons.map(l=>l.name)]} done={[false,...lessons.map(l=>progress.includes(l.id))]} open={id=>choose(id-1)}/>
+  </section>
   return <section className="learning" aria-label="学习工坊">
     <div className="course-bar">
       <h1><Book/>学习工坊</h1>
       <div className="course-list" role="group" aria-label="选择课程">
+        <button aria-pressed={!tour&&index===-1} onClick={()=>choose(-1)}><span>导学</span>起飞原理</button>
         {lessons.map((item,i)=><button key={item.id} aria-pressed={!tour&&index===i} onClick={()=>choose(i)}>
           <span className={progress.includes(item.id)?'earned':''}>{progress.includes(item.id)?'✓':'0'+(i+1)}</span>{item.name}
         </button>)}
       </div>
-      <button className="tour-switch" onClick={()=>setTour(!tour)}>
+      <button className="tour-switch" onClick={()=>{setTour(false);setMap(true)}}>
         <svg className="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17"/></svg>
-        {tour?'返回实验台':'漫游展区'}
+        返回学习岛
       </button>
     </div>
     {tour?<div className="viewer tour">
       <World {...props} onLesson={id=>choose(lessons.findIndex(item=>item.id===id))}/>
-    </div>:<div className="classroom">
+    </div>:index<0?<Takeoff {...{design,mission,windSpeed,onTrial:props.onTrial}} next={()=>choose(0)}/>:<div className="classroom">
       <section className="bench" aria-label="飞行实验台">
         <h2 className="compact-question">{lesson.title}</h2>
         <Coast design={data.plane} wind={data.wind}/>

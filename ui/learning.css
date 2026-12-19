@@ -156,3 +156,40 @@ main:has(.learning) {margin-top:18px}
   .instruments div {padding-left:6px}
   .quiz b {display:none}
 }
+
+.why-intro,.speed-lab{padding:14px 21px}
+.why-intro h2{font-size:22px;margin-bottom:4px}
+.why-intro p,.distance p{font-size:14px}
+.forces{position:relative;display:flex;flex-direction:column;flex:1}
+.forces .coast{min-height:265px}
+.forces .sky-plane{transform:scale(.81);top:0}
+.force{position:absolute;padding:5px 10px;gap:6px;border-radius:6px;background:#103b55ef;color:#fff;font-size:13px;border:1px solid #fff8}
+.force[aria-pressed=true]{background:#ffcf58;color:var(--ink);border-color:var(--ink)}
+.force small{font-size:12px}
+.force.lift,.force.weight{left:50%;translate:-50% 0}
+.force.lift{top:10px}.force.weight{bottom:10px}
+.force.drag,.force.thrust{top:50%;translate:0 -50%;flex-direction:column;gap:0}
+.force.drag{left:4%}.force.thrust{right:4%}
+.speed-lab{background:var(--ink);color:white;font-size:13px}
+.speed-lab .slider output,.speed-lab b{color:var(--sun)}
+.speed-lab input{accent-color:var(--sun)}
+.speed-lab div{margin-top:4px}
+.takeoff .controls{grid-template-columns:1fr;gap:12px}
+.takeoff .heading b{color:var(--sea)}
+.distance{background:#edf6f5;border-radius:8px;margin:16px 0;padding:12px}
+.distance p{margin-top:5px;font-weight:600}
+@media(min-width:961px) and (max-width:1200px){.course-list button{padding-inline:5px;font-size:12px}.course-list{gap:0}.course-bar{gap:4px}}
+@media(max-width:760px){.course-list{display:grid;grid-template-columns:repeat(3,1fr)}.course-list button{flex-direction:row;gap:5px}.why-intro,.speed-lab{padding:12px}.force{font-size:11px;padding:3px 5px}.force small{font-size:10px}.force.drag{left:2%}.force.thrust{right:2%}.forces .coast{min-height:226px}.forces .wind-tag{display:none}.takeoff .buttons button{font-size:13px}}
+.viewer.school-map {height:clamp(480px,calc(100dvh - 198px),800px)}
+.school-title p {margin:0 auto 0 0;font-size:14px}
+.school-title strong {color:var(--sea);font-size:14px}
+.school-map .island-hut {white-space:nowrap;font-size:15px}
+.school-map .island-hut:first-child {background:#ffdf86}
+.school-map .island-hut:hover {background:#ffcc56}
+@media(max-width:900px){
+.school-title {flex-wrap:wrap}
+.school-title p {order:4;width:100%;font-size:13px}
+.school-title .tour-switch,.school-title strong {font-size:12px;padding:0}
+.school-map .island-hut {font-size:12px;padding:5px 7px}
+.viewer.school-map {height:clamp(440px,67dvh,650px)}
+}

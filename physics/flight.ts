@@ -41,6 +41,8 @@ export function tunnel(d: Design, airspeed: number) {
 
 // 二维质点模型。设定迎角决定可用升力，离地后自动收小迎角限制爬升率。
 // 力用 N，累积轴功用 kJ。用于教学对照，不代表真实机型的飞行包线。
+export function thrustAt(power:number,air:number){return .8*power*1000/Math.max(18,air)}
+
 export function simulate(input: Design, m: Mission): Flight {
   const d = constrain(input, m)
   const mass = totalMass(d, m), weight = mass * 9.81, dt = .025
@@ -51,7 +53,7 @@ export function simulate(input: Design, m: Mission): Flight {
     const air = Math.hypot(vx + m.headwind, vy)
     const gamma = Math.atan2(vy, vx + m.headwind)
     const {lift: available, drag} = tunnel(d, air)
-    const thrust = .8 * d.power * 1000 / Math.max(18, air)
+    const thrust = thrustAt(d.power,air)
     const targetVy = Math.min(6, Math.max(.8, vx * .18))
     const demand = (weight + 2 * mass * (targetVy - vy) - (thrust - drag) * Math.sin(gamma))
       / Math.max(.1, Math.cos(gamma))

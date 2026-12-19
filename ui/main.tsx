@@ -156,10 +156,10 @@ function App(){
   function clearTrial(){
     setCompare(undefined);setTime(0);setPlay(false);setHome(v=>v+1)
   }
-  function launch(other?:Design) {
+  function launch(other?:Design,original=design) {
     const b=other?constrain(other,mission):undefined
     setCompare(b);setPlay(true);setTime(0);setMode('flight');setDialog(null);setHome(h=>h+1)
-    const next=[{task,at:new Date().toLocaleString('zh-CN',{hour12:false}),a:design,b},...archive].slice(0,20)
+    const next=[{task,at:new Date().toLocaleString('zh-CN',{hour12:false}),a:original,b},...archive].slice(0,20)
     setArchive(next)
     try{localStorage.setItem(storageKey,JSON.stringify(next));setStored(true)}catch{setStored(false)}
   }
@@ -211,8 +211,8 @@ function App(){
       <button className="archive" onClick={()=>setDialog('archive')}><Icon k="archive"/>飞行档案{archive.length>0&&<b>{archive.length}</b>}</button>
     </div></header>
     <main className="wrap">
-      {mode==='rocket'||mode==='recovery'?<Rocket key={mode} recovery={mode==='recovery'} back={()=>navigate('base')}/>:mode==='academy'?<LearningWorkshop {...{mode,mission,design,windSpeed:wind,primary,time,resetView:home,onNavigate:navigate,progress}}
-        onProgress={setProgress} onAsk={()=>setDialog('mentor')} onApply={(plane,speed)=>{
+      {mode==='rocket'||mode==='recovery'?<Rocket key={mode} recovery={mode==='recovery'} back={()=>navigate('base')}/>:mode==='academy'?<LearningWorkshop key={home} {...{mode,mission,design,windSpeed:wind,primary,time,resetView:home,onNavigate:navigate,progress}}
+        onTrial={plane=>{resetAnswer();setDesign(plane);launch(undefined,plane);window.scrollTo(0,0)}} onProgress={setProgress} onAsk={()=>setDialog('mentor')} onApply={(plane,speed)=>{
           resetAnswer()
           setDesign(constrain(plane,mission))
           setWind(speed)
