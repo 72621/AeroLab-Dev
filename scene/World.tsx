@@ -20,12 +20,10 @@ const home:Record<Mode,View>={
   flight:{yaw:.32,pitch:.32,zoom:1},
   // 学习工坊第一人称：yaw=0 正对黑板，pitch 为视线高度偏置。
   academy:{yaw:0,pitch:.02,zoom:1},
+  rocket:{yaw:0,pitch:0,zoom:1},
+  recovery:{yaw:0,pitch:0,zoom:1},
   tower:{yaw:0,pitch:.12,zoom:1}
 }
-// 基地全景：扩大到包含北侧大陆与南侧学习工坊后的岛屿范围。
-const baseYaw=.29, basePitch=.59, baseSize=86
-// 基地标签锚点：四个可点击建筑。学习工坊在南侧高地上。
-
 type RigProps = {
   mode:Mode
   rig:MutableRefObject<View>
@@ -41,6 +39,7 @@ function Rig({mode,rig,towerPlayer,labels,planes,live}:RigProps){
   const pt=useMemo(()=>new T.Vector3(),[])
   const light=useRef<T.DirectionalLight>(null)
   const focus=useMemo(()=>new T.Object3D(),[])
+  const previousView=useRef<number[]>([])
   const radius=mode==='base'?70:mode==='workshop'?16:mode==='academy'?22:mode==='tower'?18:39
   useFrame(({size,camera})=>{
     const {width:w,height:h}=size
@@ -49,9 +48,9 @@ function Rig({mode,rig,towerPlayer,labels,planes,live}:RigProps){
     target.set(0,2,0)
     let scale=Math.min(w/76,h/45)*zoom
     if(mode==='base'){
-      // 全景机位：压缩比例让扩建后的岛屿（北侧大陆、南侧学习工坊）整体入画。
-      target.set(0,-1,4)
-      scale=Math.max(.0001,Math.min(w/baseSize,h/48)*zoom)
+      // 南侧有码头和学习岛，东侧是发射场。给两端的标签留出空间。
+      target.set(0,0,6)
+      scale=Math.max(.0001,Math.min(w/97,h/51)*zoom)
     }
     if(mode==='tunnel'){
       target.set(0,0,0)
@@ -93,22 +92,36 @@ function Rig({mode,rig,towerPlayer,labels,planes,live}:RigProps){
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
     if(mode==='base'){
-      const boxes:{x:number;y:number}[]=[]
-      const mobile=w<540, gap=mobile?48:74
+      // 只在镜头或视口变化时重排。先读取所有尺寸，避免每帧强制布局。
+      const next=[w,h,yaw,pitch,zoom,window.innerWidth]
+      if(next.every((v,i)=>v===previousView.current[i]))return
+      const sizes=pins.map((_,i)=>{
+        const label=labels.current[i]
+        return label?{half:label.offsetWidth/2+4,step:label.offsetHeight+10}:null
+      })
+      if(sizes.every(Boolean))previousView.current=next
+      const boxes:{x:number;y:number;half:number}[]=[]
+      const mobile=w<540
       pins.forEach((pin,i)=>{
         const el=labels.current[i]
         if(!el)return
         pt.set(pin.point.x,pin.point.y,pin.point.z).project(camera)
         const x0=(pt.x+1)*w/2, y0=(1-pt.y)*h/2
-        const x=T.MathUtils.clamp(x0,gap/2,w-gap/2)
-        let y=T.MathUtils.clamp(y0,mobile?70:90,h-56)
-        for(const prev of boxes){
-          if(Math.abs(x-prev.x)<gap&&Math.abs(y-prev.y)<36)y=prev.y+38
+        const {half,step}=sizes[i]!
+        const x=T.MathUtils.clamp(x0,half,w-half)
+        const top=mobile?46:56, bottom=h-50
+        const ideal=T.MathUtils.clamp(y0+(pin.mode==='flight'||(pin.mode==='academy'&&mobile)?step:0),top,bottom)
+        let y=ideal
+        const free=(v:number)=>v>=top&&v<=bottom&&boxes.every(b=>Math.abs(x-b.x)>=half+b.half||Math.abs(v-b.y)>=step)
+        if(!free(y)){
+          const options=boxes.flatMap(b=>[b.y+step,b.y-step])
+          y=options.filter(free).sort((a,b)=>Math.abs(a-ideal)-Math.abs(b-ideal))[0]??ideal
         }
-        el.style.visibility=x0<0||x0>w||y0<0||y0>h||y>h-40?'hidden':'visible'
+        const visible=x0>=0&&x0<=w&&y0>=0&&y0<=h
+        el.style.visibility=visible?'visible':'hidden'
         el.style.left=x+'px'
         el.style.top=y+'px'
-        boxes.push({x,y})
+        if(visible)boxes.push({x,y,half})
       })
     }
     if(mode==='flight')planes.forEach((plane,i)=>{
@@ -216,7 +229,7 @@ export function World(props:SceneProps & {onLesson?:(id:ExhibitId)=>void;live?:{
       </Canvas>
     </div>:<div className="unsupported">当前浏览器未启用 WebGL 2。仍可用参数面板和数据曲线完成实验。</div>}
     {mode==='base' && supported && pins.map((p,i)=>
-      <button className={'pin pin'+i} key={p.mode} ref={v=>{labels.current[i]=v}}
+      <button className={'pin pin-'+p.mode} key={p.mode} ref={v=>{labels.current[i]=v}}
         onClick={()=>onNavigate(p.mode)}><span/>{p.name}</button>)}
     {supported&&mode==='academy'&&<>
       <div className="academy-view">

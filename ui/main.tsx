@@ -1,3 +1,4 @@
+import { Rocket } from '../rocket/Rocket'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { World } from '../scene/World'
@@ -13,7 +14,7 @@ import { LearningWorkshop } from './LearningWorkshop'
 import { readProgress } from './lessons'
 import { TowerModule } from './TowerModule'
 
-const pages = { base:'实验基地', workshop:'设计工坊', tunnel:'虚拟风洞', flight:'极限试飞', tower:'塔台', academy:'学习工坊' }
+const pages = { base:'实验基地', workshop:'设计工坊', tunnel:'虚拟风洞', flight:'极限试飞', tower:'塔台', academy:'学习工坊', rocket:'火箭工坊' }
 const symbols={
   base:'M3 8l9-5 9 5-9 5zM3 12l9 5 9-5M3 16l9 5 9-5',
   workshop:'M4 17l-1 4 4-1L20 7l-3-3zM14 7l3 3M4 4l5 5m6 6 5 5m-2-8 4 4-6 6-4-4M6 12l-4-4 6-6 4 4',
@@ -22,6 +23,8 @@ const symbols={
   academy:'M12 4 2 9l10 5 10-5zM6 12v5c0 2 12 2 12 0v-5M22 9v6',
   tower:'M4 21h16M7 21V8h10v13M9 8V5h6v3M12 5V2M9 12h6M9 16h6',
   manual:'M5 20h14M9 20v-9a3 3 0 0 1 6 0v9M12 11v3',
+  recovery:'M12 2v12m-4-4 4 4 4-4M3 17h18M2 21q2-2 5 0t5 0 5 0 5 0',
+  rocket:'M8 16l-3-3 6-7Q15 2 22 2q0 7-4 11l-7 6zM6 16l-4 6 6-4M14 8l2 2M10 7H5l-3 5 4 1M17 14v5l-5 3-1-4',
   archive:'M3 4h18v5H3zM5 9v11h14V9M10 13h4',
   arrow:'M4 12h16m-6-6 6 6-6 6',
   reset:'M3 4v6h6M3 10a9 9 0 1 1 1 8',
@@ -93,11 +96,26 @@ function ReplayReadout({a,b,time}:{a:Flight;b?:Flight;time:number}){
 }
 function App(){
   const [mode,setMode]=useState<Mode>(()=>{
-    const module=new URLSearchParams(location.search).get('module')
-    return module==='academy'||module==='tower'?module:'base'
+    const id=new URLSearchParams(location.search).get('module')
+    if(id==='manual')return 'flight'
+    return id && (id==='recovery'||Object.prototype.hasOwnProperty.call(pages,id)) ? id as Mode : 'base'
   })
+  const [manual,setManual]=useState(()=>new URLSearchParams(location.search).get('module')==='manual')
+  const [copied,setCopied]=useState(false)
+  useEffect(()=>{
+    if(location.protocol==='file:')return
+    const url=new URL(location.href)
+    if(mode==='base')url.searchParams.delete('module')
+    else url.searchParams.set('module',manual?'manual':mode)
+    window.history.replaceState(null,'',url)
+    setCopied(false)
+  },[mode,manual])
+  async function shareModule(){
+    const url=location.origin+location.pathname+(mode==='base'?'':'?module='+(manual?'manual':mode))
+    try{await navigator.clipboard.writeText(url);setCopied(true)}
+    catch{window.prompt('复制模块链接',url)}
+  }
   const [progress,setProgress]=useState(readProgress)
-  const [manual,setManual]=useState(false)
   const [task,setTask]=useState(1)
   const mission=missions[task-1]
   const [design,setDesign]=useState<Design>(mission.initial)
@@ -128,7 +146,7 @@ function App(){
   const calibrated=tunnel(design,wind)
   const final=time>=duration
   const inFlight=mode==='flight'
-  const modeName=pages[mode]
+  const modeName=mode==='recovery'?'海上回收':pages[mode]
   const heading=manual?'手动试飞':(mode==='base'?mission.name:mode==='workshop'?'定制你的飞机':mode==='tunnel'?'气流与迎角':mode==='tower'?'塔台与空地通信':comparison?'双机对照':'试飞记录')
   const failure=diagnose(primary,mission)
   useEffect(()=>{
@@ -162,7 +180,7 @@ function App(){
   function clearTrial(){
     setCompare(undefined);setTime(0);setPlay(false);setHome(v=>v+1)
   }
-  function launch(other?:Design, original=design) {
+  function launch(other?:Design,original=design) {
     setManual(false)
     const b=other?constrain(other,mission):undefined
     setCompare(b);setPlay(true);setTime(0);setMode('flight');setDialog(null);setHome(h=>h+1)
@@ -220,14 +238,14 @@ function App(){
   return <>
     <header><div className="wrap top">
       <Logo/>
-      <nav aria-label="切换模块">{(Object.keys(pages) as Mode[]).map(k=>
-        <button key={k} onClick={()=>navigate(k)} aria-pressed={k===mode&&!manual}><Icon k={k}/>{pages[k]}</button>
+      <nav aria-label="切换模块">{(Object.keys(pages) as (keyof typeof pages)[]).map(k=>
+        <button key={k} onClick={()=>navigate(k)} aria-pressed={k===mode&&!manual||k==='rocket'&&mode==='recovery'}><Icon k={k}/>{pages[k]}</button>
       )}<button key="manual" onClick={enterManual} aria-pressed={manual}><Icon k="manual"/>手动试飞</button></nav>
       <button className="archive" onClick={()=>setDialog('archive')}><Icon k="archive"/>飞行档案{archive.length>0&&<b>{archive.length}</b>}</button>
     </div></header>
     <main className="wrap">
-      {mode==='academy'?<LearningWorkshop key={home} onTrial={plane=>{resetAnswer();setDesign(plane);launch(undefined,plane);window.scrollTo(0,0)}} {...{mode,mission,design,windSpeed:wind,primary,time,resetView:home,onNavigate:navigate,progress}}
-        onProgress={setProgress} onAsk={()=>setDialog('mentor')} onApply={(plane,speed)=>{
+      {mode==='rocket'||mode==='recovery'?<Rocket onSwitch={landing=>setMode(landing?'recovery':'rocket')} recovery={mode==='recovery'} back={()=>navigate('base')}/>:mode==='academy'?<LearningWorkshop key={home} {...{mode,mission,design,windSpeed:wind,primary,time,resetView:home,onNavigate:navigate,progress}}
+        onTrial={plane=>{resetAnswer();setDesign(plane);launch(undefined,plane);window.scrollTo(0,0)}} onProgress={setProgress} onAsk={()=>setDialog('mentor')} onApply={(plane,speed)=>{
           resetAnswer()
           setDesign(constrain(plane,mission))
           setWind(speed)
@@ -265,7 +283,11 @@ function App(){
               <Readout label="跑道长度" value="200 m"/><Readout label="货物载荷" value={mission.payload+' kg'}/>
               <Readout label="功率上限" value={mission.powerCap+' kW'}/><Readout label="障碍高度" value={mission.obstacle+' m'}/>
             </div>
-            <p className="tip">点击岛上的建筑，或从工坊开始设计。</p>
+            <div className="base-links" aria-label="探索基地">
+              <button onClick={()=>navigate('academy')}><Icon k="academy"/>学习岛</button>
+              <button onClick={()=>navigate('rocket')}><Icon k="rocket"/>火箭发射</button>
+              <button onClick={()=>navigate('recovery')}><Icon k="recovery"/>海上回收</button>
+            </div>
             <button className="primary" onClick={()=>navigate('workshop')}>进入设计工坊<Icon k="arrow"/></button>
           </>}
           {mode==='workshop'&&<>
@@ -326,7 +348,7 @@ function App(){
       </section>
       </>}
       {inFlight&&!manual&&<Chart a={primary} b={comparison} time={time}/>}
-      <footer><span>AEROLAB　/　云端造物局</span><span>教学仿真 · 示例机型与模拟数据</span></footer>
+      <footer><span>AEROLAB　/　云端造物局</span>{location.protocol!=='file:'&&<button className="share-module" onClick={shareModule}>{copied?'✓ 链接已复制':'复制当前模块链接'}</button>}<span>教学仿真 · 示例机型与模拟数据</span></footer>
     </main>
     <dialog ref={modal} onCancel={()=>setDialog(null)} onClick={e=>{if(e.target===modal.current)setDialog(null)}}>
       <div className="dialog-body">
