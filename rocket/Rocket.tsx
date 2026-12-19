@@ -1,3 +1,4 @@
+import { changes, labels, signed, type Launch, type Scores } from './mission'
 import { Recovery } from './Recovery'
 import { useEffect, useMemo, useState } from 'react'
 import './rocket.css'
@@ -17,6 +18,10 @@ export function Rocket({ back, recovery = false, onSwitch }: { back: () => void;
   const [idx, setIdx] = useState(0)
   const [count, setCount] = useState(3)
 
+  const [last, setLast] = useState<Launch>()
+  const [baseline, setBaseline] = useState<Launch>()
+  const [scores, save] = useState<Scores>({})
+  const [prediction, predict] = useState('')
   const design: Design = { fuel, payload, thrust }
   const result = useMemo(() => simulate(design), [fuel, payload, thrust])
   const frames = result.frames
@@ -25,6 +30,11 @@ export function Rocket({ back, recovery = false, onSwitch }: { back: () => void;
   const success = peak >= goal
   const liftOff = result.twr > 1
 
+  const changed = baseline ? changes(baseline, design) : []
+  useEffect(() => {
+    if (phase === 'done') setLast({ fuel, payload, thrust, peak, twr: result.twr, burn: result.burn })
+  }, [phase, result, fuel, payload, thrust, peak])
+
   const reset = () => {
     setCount(3)
     setIdx(0)
@@ -32,6 +42,8 @@ export function Rocket({ back, recovery = false, onSwitch }: { back: () => void;
   }
 
   const change = (setter: (n: number) => void) => (e: React.ChangeEvent<HTMLInputElement>) => {
+    setBaseline(last)
+    predict('')
     setter(Number(e.target.value))
     reset()
   }
@@ -57,8 +69,12 @@ export function Rocket({ back, recovery = false, onSwitch }: { back: () => void;
   }, [phase, count, frames])
 
   function startCount() {
-    reset()
-    setPhase('count')
+    setBaseline(last)
+    save({})
+    setCount(3)
+    setIdx(0)
+    setPhase(liftOff ? 'count' : 'done')
+    document.querySelector('.rk-root .viewer')?.scrollIntoView({ block: 'nearest' })
   }
   function toggle() {
     if (phase === 'done') setIdx(0)
@@ -68,7 +84,7 @@ export function Rocket({ back, recovery = false, onSwitch }: { back: () => void;
     setIdx(e.target.valueAsNumber)
     setPhase(e.target.valueAsNumber === frames.length - 1 ? 'done' : 'pause')
   }
-  if (recovery) return <Recovery back={() => onSwitch(false)} />
+  if (recovery) return <Recovery launch={last} scores={scores} save={save} back={() => onSwitch(false)} />
   return (
     <div className="layout rk-root">
       <section className="viewer">
@@ -124,6 +140,10 @@ export function Rocket({ back, recovery = false, onSwitch }: { back: () => void;
           <button
             className="reset"
             onClick={() => {
+              setLast(undefined)
+              setBaseline(undefined)
+              predict('')
+              save({})
               reset()
               setFuel(250)
               setPayload(100)
@@ -136,7 +156,7 @@ export function Rocket({ back, recovery = false, onSwitch }: { back: () => void;
         <div className="target">
           <div>挑战 · 把探测器送上 12 km 高空</div>
           <div>
-            起飞推重比　{result.twr.toFixed(2)} {liftOff ? '（可离架）' : '（无法离架）'}
+            总质量 {500 + fuel + payload} kg · 推重比 {result.twr.toFixed(3)} {liftOff ? '（可离架）' : '（无法离架）'}
           </div>
         </div>
 
@@ -184,38 +204,44 @@ export function Rocket({ back, recovery = false, onSwitch }: { back: () => void;
         </label>
 
         <div className="rk-result">
-          {phase === 'done' ? (
-            <>
-              <div>
-                最高点　<b>{Math.round(peak)} m</b>
-              </div>
-              <strong className={success ? 'rk-ok' : 'rk-no'}>
-                {success
-                  ? '挑战成功！还能用更少燃料达标吗？'
-                  : '还差 ' + Math.round(goal - peak) + ' m，试着只改变一个参数。'}
-              </strong>
-            </>
-          ) : (
-            <strong>
-              {!liftOff
-                ? '为什么无法离架？'
-                : phase === 'ready'
-                  ? '燃料越多，飞得越高吗？'
-                  : frame.lit
-                    ? '质量在减小，速度如何变化？'
-                    : '燃料用完，为什么还在上升？'}
+          {phase === 'ready' && (
+            <div className="rk-predict">
+              <strong>预测最高点</strong>
+              {['无法离架', '低于目标', '达标'].map(answer => (
+                <button key={answer} aria-pressed={prediction === answer} onClick={() => predict(answer)}>
+                  {answer}
+                </button>
+              ))}
+            </div>
+          )}
+          {phase === 'done' && (
+            <strong className={success ? 'rk-ok' : 'rk-no'}>
+              {prediction && '预测' + prediction + ' · '}
+              实测 {Math.round(peak)} m · {!liftOff ? '无法离架' : success
+                ? '达标，超出 ' + Math.round(peak - goal) + ' m'
+                : '还差 ' + Math.round(goal - peak) + ' m'}
             </strong>
+          )}
+          {baseline && (
+            <div className="rk-compare">
+              {changed.length === 1
+                ? '只改' + labels[changed[0]] + ' ' + baseline[changed[0]] + ' → ' + design[changed[0]] + (changed[0] === 'thrust' ? ' kN' : ' kg')
+                : changed.length ? '多项变化，无法归因。请只改一项。' : '上次设计'}
+              <div>推重比 {baseline.twr.toFixed(3)} → {result.twr.toFixed(3)}（{signed(result.twr - baseline.twr, 3)}）</div>
+              <div>最高点 {Math.round(baseline.peak)} m {phase === 'done' && <>→ {Math.round(peak)} m（{signed(peak - baseline.peak)} m）</>}</div>
+            </div>
           )}
           <p className="rk-why">
             {!liftOff
-              ? '推力没有超过重力。请减轻载荷、减少燃料或增大推力。'
+              ? '推力 ' + thrust + ' kN 未超过重力 ' + ((500 + fuel + payload) * 0.00981).toFixed(2) + ' kN。固定质量，只把推力调至 ' + Math.ceil((500 + fuel + payload) * 0.00981) + ' kN 再试。'
               : phase === 'ready'
-                ? '燃料提供动力，也会增加起飞重量。试试固定推力和载荷，只把燃料从 250 kg 调到 300 kg。'
-                : frame.lit
-                  ? '燃料消耗使质量下降。推力不变时，加速度逐渐增大。'
-                  : '第 ' +
-                    result.burn.toFixed(1) +
-                    ' 秒燃尽。此后火箭仍有向上的速度，在重力作用下减速到零。'}
+                ? '推重比 = 推力 / 重力。加燃料会延长燃烧，也会增加初始质量、降低推重比。载荷全程保留，增加它会降低加速度。'
+                : phase === 'done'
+                  ? '动力段 ' + result.burn.toFixed(1) + ' s，燃尽速度 ' + frames.find(f => !f.lit)!.v.toFixed(0) + ' m/s 左右。惯性增高约为 v²/(2g)。' +
+                    (success ? fuel > 200 ? '只减 50 kg 燃料，还能达标吗？' : '只降低推力，观察重力作用时间。'
+                      : thrust < 30 ? '只加推力，缩短燃烧时间，减小重力损失。' : '只加 50 kg 燃料，观察燃尽速度。')
+                  : frame.lit ? '燃料消耗使质量下降。推力不变时，加速度逐渐增大。'
+                    : '燃尽后仍有向上的速度，重力使它逐渐降至零。'}
           </p>
           <p className="rk-note">教学模型 · 干重 500 kg，竖直飞行，忽略空气阻力和分级。</p>
         </div>
@@ -237,14 +263,14 @@ export function Rocket({ back, recovery = false, onSwitch }: { back: () => void;
           <button
             className="primary"
             onClick={startCount}
-            disabled={phase === 'count' || phase === 'play' || !liftOff}
+            disabled={phase === 'count' || phase === 'play' || (phase === 'ready' && changed.length > 1)}
           >
             {phase === 'count'
               ? '倒计时'
               : phase === 'play'
                 ? '飞行中'
                 : phase === 'ready'
-                  ? '点火发射'
+                  ? liftOff ? '点火发射' : '验证离架'
                   : '再次发射'}
           </button>
         </div>

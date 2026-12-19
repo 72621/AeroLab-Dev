@@ -81,3 +81,21 @@ test('反推时机实验：过早耗尽燃料，过晚来不及减速', () => {
   assert.ok(mid.spent < early.spent && mid.impact < 3)
   assert.ok(late.impact > 7 && late.spent < mid.spent)
 })
+
+import { retry } from '../rocket/mission'
+
+test('手动失败与自动对照，重试仅清除本模式成绩', () => {
+  const auto = run(pilot)
+  const human = run(() => ({ power: 0, turn: 0 }))
+  assert.ok(grade(auto).score > grade(human).score)
+  const next = retry({ auto, manual: human }, 'manual')
+  assert.equal(next.manual, undefined)
+  assert.equal(next.auto, auto)
+})
+
+test('完美与硬着陆均包含判定边界', () => {
+  const edge = { ...initial(), y: 0, x: -8, vy: -3, vx: 2, angle: -8 }
+  assert.equal(grade(edge).label, '完美着陆')
+  assert.equal(grade({ ...edge, vy: -7, vx: -4, angle: 15 }).label, '硬着陆')
+  assert.equal(grade({ ...edge, x: -8.001 }).label, '回收失败')
+})
