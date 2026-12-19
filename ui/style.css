@@ -355,3 +355,14 @@ form input { min-width: 0; flex: 1; border-radius: 8px; padding: 11px; border: 1
 .manual-state { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 2; padding: 7px 18px; border-radius: 999px; background: #12374eee; color: #f6fcf9; font-weight: 800; letter-spacing: .5px; pointer-events: none; font-size: 14px; white-space: nowrap }
 .manual-state.warn { background: #a83226ee; color: #fff; animation: manual-blink 1.1s infinite }
 @keyframes manual-blink { 50% { opacity: .8 } }
+
+.pin3 span{background:#e4532d}
+@media(max-width:1080px){nav button{padding-inline:6px}}
+@media(max-width:560px){nav .icon{display:none}nav button{font-size:12px;padding-inline:0}}
+@media(max-width:350px){nav button{font-size:11px}}
+.base-links {display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:14px 0}
+.base-links button {flex-direction:column;gap:3px;background:#e4f2f6;border:1px solid #b3d2de;border-radius:8px;padding:8px 2px;font-size:13px}
+.base-links button:nth-child(2) {background:#fff0d3;border-color:#edc488}
+.base-links button:last-child {background:#def2e8;border-color:#a6d7c9}
+.base-links button:hover {box-shadow:0 2px var(--ink);transform:translateY(-2px)}
+.share-module {color:var(--sea);text-decoration:underline;text-underline-offset:3px;padding:4px}
