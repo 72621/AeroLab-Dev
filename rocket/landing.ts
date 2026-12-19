@@ -66,14 +66,24 @@ export function pilot(s: State): { power: number; turn: number } {
   const power = Math.min(1, Math.max(0, needed / (ACC * Math.cos(s.angle * DEG))))
   return { power, turn }
 }
+export function landingMetrics(s: State): [string, number, number, number, string][] {
+  return [
+    ['偏移', Math.abs(s.x), 8, 8, 'm'],
+    ['下降', Math.abs(s.vy), 3, 7, 'm/s'],
+    ['横速', Math.abs(s.vx), 2, 4, 'm/s'],
+    ['倾角', Math.abs(s.angle), 8, 15, '°'],
+  ]
+}
+
 export function grade(s: State): { label: string; score: number } {
   const ax = Math.abs(s.x),
     av = Math.abs(s.vy),
     ah = Math.abs(s.vx),
     aa = Math.abs(s.angle)
   const grounded = Math.abs(s.y) <= 0.15
-  const perfect = grounded && ax <= 8 && av <= 3 && ah <= 2 && aa <= 8
-  const hard = grounded && ax <= 8 && av <= 7 && ah <= 4 && aa <= 15
+  const metrics = landingMetrics(s)
+  const perfect = grounded && metrics.every(([, value, ideal]) => value <= ideal)
+  const hard = grounded && metrics.every(([, value, , limit]) => value <= limit)
   if (perfect) {
     const pos = Math.max(0, 1 - Math.max(ax / 8, ah / 2, aa / 8, av / 3) * 0.55)
     const fuel = Math.max(0, Math.min(1, s.fuel / 100))
