@@ -183,7 +183,6 @@ export function LearningWorkshop(props:Props){
       </div>
       <Passport names={names} done={done} open={id=>choose(id-1)}/>
       <button className="tour-switch" onClick={()=>setTour(true)}>漫游展区</button>
-      <button className="tour-switch" onClick={()=>props.onNavigate('base')}>返回基地</button>
     </div>
     <LearningIsland names={names} done={done} questions={['飞机为什么能起飞？',...lessons.map(l=>l.title)]} open={id=>choose(id-1)}/>
   </section>

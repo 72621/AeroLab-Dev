@@ -49,12 +49,14 @@ export function Guide({close}:{close:(page?:Destination,film?:boolean)=>void}){
   useLayoutEffect(()=>{
     const target=document.querySelector<HTMLElement>('[data-guide="'+stop.id+'"]')
     if(!target){setRect(undefined);return}
-    const update=()=>setRect(target.getBoundingClientRect())
+    let frame=0
+    function update(){
+      const next=target!.getBoundingClientRect()
+      setRect(prev=>prev&&prev.x===next.x&&prev.y===next.y&&prev.width===next.width&&prev.height===next.height?prev:next)
+      frame=requestAnimationFrame(update)
+    }
     update()
-    const resize=new ResizeObserver(update)
-    resize.observe(target)
-    window.addEventListener('resize',update)
-    return ()=>{resize.disconnect();window.removeEventListener('resize',update)}
+    return ()=>cancelAnimationFrame(frame)
   },[stop])
   useEffect(()=>{
     const voice=audio.current!
@@ -75,7 +77,7 @@ export function Guide({close}:{close:(page?:Destination,film?:boolean)=>void}){
     <audio ref={audio} src={clips['./'+stop.id+'.mp3']} onPlaying={()=>setTalking(true)} onPause={()=>setTalking(false)} onEnded={()=>setTalking(false)}/>
     {rect?<button className="tour-focus" style={{left:rect.left,top:rect.top,width:rect.width,height:rect.height}}
       aria-label={'前往'+stop.name} onClick={()=>close(stop.id==='welcome'?undefined:stop.id)}/>:<div className="tour-shade"/>}
-    <div className="tour-space" style={{paddingTop:rect?rect.bottom+26:16}}>
+    <div className="tour-space" style={!rect?undefined:rect.top>window.innerHeight-rect.bottom?{paddingBottom:window.innerHeight-rect.top+20}:{paddingTop:rect.bottom+20}}>
       <section className={'tour-pass'+(first?' welcome':'')}>
         <div className="tour-art">
           <Sky/>
@@ -87,7 +89,7 @@ export function Guide({close}:{close:(page?:Destination,film?:boolean)=>void}){
           </button>
         </div>
         <div className="tour-copy" aria-live="polite">
-          <div className="tour-kicker"><b>小鸥 · 飞行向导</b><span>{first?'基地导览':index+' / '+(stops.length-1)}</span></div>
+          <div className="tour-kicker"><b>小鸥 · 飞行向导</b><span>{first?'群岛导览':index+' / '+(stops.length-1)}</span></div>
           <h2 id="guide-title">{stop.name}</h2>
           <p id="guide-note">{stop.text}</p>
         </div>

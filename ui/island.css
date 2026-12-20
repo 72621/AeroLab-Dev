@@ -1,0 +1,118 @@
+.top {padding:9px 0;gap:18px;flex-wrap:nowrap}
+.map-back,.top .pet span,.plain-pin {border:2px solid var(--ink);background:#ffda72;border-radius:8px;box-shadow:0 3px var(--ink);padding:8px 14px;font-size:14px}
+.location {font-weight:700;color:var(--sea)}
+.top .archive {margin-left:auto}
+.companion {position:relative;z-index:8}
+.pet .pixel-gull {width:58px;filter:drop-shadow(0 3px #16456024)}
+.top .pet span {background:#e0f6ff;padding:5px 9px}
+.top .pet:hover .pixel-gull {transform:translateY(-4px)}
+.gull-note {position:absolute;right:0;top:calc(100% + 8px);width:min(335px,90vw);padding:17px;border:2px solid var(--ink);border-radius:14px;background:var(--paper);box-shadow:0 4px var(--ink),0 13px 24px #14324b33}
+.gull-note p {margin:8px 0 15px;font-size:14px}
+.gull-note .heading button {font-size:22px;width:32px}
+.gull-note .secondary {margin-left:8px}
+main.wrap {margin-top:16px}
+.challenge-title {display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;font-size:12px;color:var(--muted)}
+.challenge-title b {font-size:15px;color:var(--ink)}
+.panel .missions {display:grid;grid-template-columns:repeat(3,1fr);margin-bottom:14px}
+.record-row {display:flex;gap:12px;align-items:center}
+.record-row .history {white-space:normal;min-width:0}
+.remove-record {color:#b53a23;padding:7px}
+@media(max-width:780px){
+ .top {gap:9px}
+ .location,.top .pet span,.top .logo div {display:none}
+ .map-back,.top .archive {font-size:13px;padding:7px}
+ .pet .pixel-gull {width:44px}
+}
+@media(max-width:370px){.top .logo,.top .archive b {display:none}}
+
+@media(min-height:560px){
+  #app>header {position:sticky;top:0;z-index:12}
+  html {scroll-padding-top:94px}
+}
+#app>header .top {padding-block:8px}
+.top .pet {display:flex}
+.world.base .unsupported {padding:12px;border-radius:8px}
+.island-map .pin:focus-visible {outline-color:#fff}
+@media(max-width:780px){
+  .island-map .pin {min-height:32px}
+}
+
+/* 地图直接占满视窗。实验页仍使用原有的内容宽度。 */
+main.ocean {position:fixed; inset:0; margin:0; overflow:hidden; isolation:isolate; background:#22abc8}
+.island-map,.island-map .world {height:100%;width:100%;overflow:hidden}
+.island-map .world.base {
+  background:radial-gradient(ellipse at 52% 43%,#7ce9df 2%,#39ccdb 47%,transparent 76%),
+    linear-gradient(#60d1e9,#16b1d2 58%,#108bc0);
+}
+.island-map .pin,.island-map .pin:hover {translate:-50% -50%;font-size:15px;padding:7px 13px;gap:8px}
+.island-map .pin:after {top:auto;bottom:-7px}
+.island-map .pin4 span {background:#9e61c0}
+.island-map .pin5 span {background:#009c98}
+.island-map .pin6 {background:#ffdb7c}
+.island-map .pin:hover,.island-map .pin:focus-visible {background:#ffda72}
+@media(max-width:780px){
+  .island-map .pin,.island-map .pin:hover {font-size:12px;padding:6px 8px;gap:4px}
+}
+.island-map.hide-names .pin {visibility:hidden!important}
+.world.base:has(.plain-pin) {display:flex;align-items:center;justify-content:center;align-content:center;flex-wrap:wrap;gap:12px;padding:18px}
+.world.base .unsupported {position:static;width:100%;height:auto;padding:10px;border-radius:8px;text-align:center}
+.map-gull {
+  --pet-size:clamp(90px,8.8vw,146px);
+  position:fixed;left:max(2.3vw,env(safe-area-inset-left));top:calc(100% - var(--pet-size) - max(3vh,env(safe-area-inset-bottom)));
+  width:var(--pet-size);height:var(--pet-size);z-index:5;user-select:none
+}
+.map-gull .pet {position:relative;width:100%;height:100%;touch-action:none;cursor:grab;overflow:visible;-webkit-tap-highlight-color:transparent}
+.map-gull .pet:active {cursor:grabbing;transform:none}
+.map-gull .pixel-gull {width:100%;height:100%;filter:drop-shadow(0 3px 0 #10385433)}
+.map-gull.facing-left .pixel-gull {transform:scaleX(-1)}
+.map-gull .gull-shadow {position:absolute;bottom:0;left:23%;width:54%;height:10%;background:#06588365;
+  clip-path:polygon(0 30%,20% 30%,20% 0,80% 0,80% 30%,100% 30%,100% 70%,80% 70%,80% 100%,20% 100%,20% 70%,0 70%)}
+.gull-motion {display:block;position:absolute;inset:0;animation:bird-bob 2.6s ease-in-out infinite;transform-origin:50% 95%}
+.map-gull .pose-fly {animation:bird-lap 3.6s ease-in-out both}
+.map-gull.facing-left .pose-fly {animation-name:bird-lap-left}
+.map-gull.carrying .pose-fly {animation:bird-bob 1s infinite}
+.map-gull .pose-cheer,.map-gull .pose-wave {animation:bird-jump .55s ease-out, bird-bob 2.6s .55s ease-in-out infinite}
+.map-gull .pose-fly .gull-wings {transform-origin:21px 30px; animation:flap .36s steps(4,end) infinite alternate}
+.map-gull .gull-love {position:absolute;top:-8%;right:16%;width:30%;animation:love-rise 1.55s ease-out forwards}
+@keyframes bird-bob {0%,100%{transform:translateY(-4%)}50%{transform:translateY(-10%) rotate(2deg)}}
+@keyframes bird-jump {0%,100%{transform:translateY(-4%)}40%{transform:translateY(-23%) rotate(-7deg)}75%{transform:translateY(-1%)}}
+@keyframes bird-lap {0%,100%{translate:0 0}45%{translate:57% -33%}72%{translate:28% -20%}}
+@keyframes bird-lap-left {0%,100%{translate:0 0}45%{translate:-57% -33%}72%{translate:-28% -20%}}
+@keyframes flap {to{transform:scaleY(.06)}}
+@keyframes love-rise {0%{transform:scale(.35)}30%{transform:translateY(-45%) scale(1.15)}100%{transform:translateY(-125%);opacity:0}}
+.bird-chat {
+  position:fixed;max-width:min(326px,calc(100vw - 20px));background:var(--paper);border:2.5px solid var(--ink);
+  padding:12px 16px;border-radius:18px;box-shadow:0 4px var(--ink),0 12px 26px #08406740;
+  width:max-content;font-size:14px;line-height:1.55;
+}
+.bird-chat[data-tail]:not([data-tail=none]):after {
+  content:'';width:14px;height:14px;position:absolute;left:var(--tail);bottom:-10px;background:var(--paper);
+  border:solid var(--ink);border-width:0 3px 3px 0;transform:translateX(-50%) rotate(45deg)
+}
+.bird-chat[data-tail=above]:after {top:-10px;bottom:auto;rotate:180deg;transform-origin:0 50%}
+.hello-gull {white-space:normal}
+.bird-chat .heading {font-size:15px;color:#105c7c}
+.bird-chat .heading button {width:26px;height:26px;font-size:20px}
+.bird-chat p {margin:5px 0 12px;min-height:3.1em}
+.bird-options {display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.bird-options button {padding:7px 9px;background:#e0f1f2;border-radius:7px;font-size:14px}
+.bird-options button:nth-child(-n+2) {background:#ffda70}
+.bird-options button:hover {box-shadow:inset 0 0 0 2px var(--ink)}
+.bird-tools {display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--muted);font-size:12px;margin-top:9px}
+.bird-tools button {color:var(--sea);padding:4px}
+@media(max-width:700px){
+  .map-gull {--pet-size:80px}
+
+  .bird-chat {font-size:13px;padding:10px 12px}
+}
+@media(max-height:440px) {
+  .map-gull {--pet-size:68px}
+  .bird-chat {font-size:12px;padding:7px 10px;max-height:calc(100dvh - 24px);overflow:auto}
+  .bird-options button {padding:5px 8px;font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){
+  .map-gull * {animation:none!important}
+}
+
+.tour-pass:not(.welcome) .tour-art {aspect-ratio:auto;height:70px}
+.tour-pass:not(.welcome) .pixel-gull {width:66px}
