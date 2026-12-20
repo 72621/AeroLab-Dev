@@ -106,10 +106,14 @@ function ReplayReadout({a,b,time}:{a:Flight;b?:Flight;time:number}){
 function App(){
   const [mode,setMode]=useState<Mode>(()=>{
     const id=new URLSearchParams(location.search).get('module')
+    if(id==='gesture')return 'tower'
     if(id==='manual')return 'flight'
     return id && (id==='recovery'||Object.prototype.hasOwnProperty.call(pages,id)) ? id as Mode : 'base'
   })
   const [manual,setManual]=useState(()=>new URLSearchParams(location.search).get('module')==='manual')
+  const [practice,setPractice]=useState(()=>new URLSearchParams(location.search).get('module')==='gesture')
+  const gesture=mode==='tower'&&practice
+  const moduleId=gesture?'gesture':manual?'manual':mode
   const [arrival,setArrival]=useState(()=>mode==='base'&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const finishArrival=React.useCallback(()=>setArrival(false),[])
   useEffect(()=>{
@@ -138,13 +142,13 @@ function App(){
     const url=new URL(location.href)
     if(mode!=='academy')url.searchParams.delete('lesson')
     if(mode==='base')url.searchParams.delete('module')
-    else url.searchParams.set('module',manual?'manual':mode)
+    else url.searchParams.set('module',moduleId)
     window.history.replaceState(null,'',url)
     setCopied(false)
-  },[mode,manual])
+  },[mode,moduleId])
   async function shareModule(){
     const lesson=new URLSearchParams(location.search).get('lesson')
-    const url=location.origin+location.pathname+(mode==='base'?'':'?module='+(manual?'manual':mode))+(mode==='academy'&&(lesson==='lift'||lesson==='orbit'||lesson==='descent'||lesson==='cinema'||lesson==='brake'||lesson==='report')?'&lesson='+lesson:'')
+    const url=location.origin+location.pathname+(mode==='base'?'':'?module='+moduleId)+(mode==='academy'&&(lesson==='lift'||lesson==='orbit'||lesson==='descent'||lesson==='cinema'||lesson==='brake'||lesson==='report')?'&lesson='+lesson:'')
     try{await navigator.clipboard.writeText(url);setCopied(true)}
     catch{window.prompt('复制模块链接',url)}
   }
@@ -198,7 +202,7 @@ function App(){
   const calibrated=tunnel(design,wind)
   const final=time>=duration
   const inFlight=mode==='flight'&&!manual
-  const modeName=manual?'手动试飞':mode==='recovery'?'海上回收':pages[mode]
+  const modeName=gesture?'手势驾驶':manual?'手动试飞':mode==='recovery'?'海上回收':pages[mode]
   const heading=manual?'手动试飞':(mode==='workshop'?'定制你的飞机':mode==='tunnel'?'气流与迎角':comparison?'双机对照':'试飞记录')
   const failure=diagnose(primary,mission)
   useEffect(()=>{
@@ -243,7 +247,12 @@ function App(){
     setArchive(next)
     try{localStorage.setItem(storageKey,JSON.stringify(next));setStored(true)}catch{setStored(false)}
   }
+  function enterGesture(){
+    if(mode!=='tower')navigate('tower')
+    setPractice(true)
+  }
   function navigate(page:Mode) {
+    setPractice(false)
     setManual(false)
     if(page==='workshop')setAssembling(mode!=='flight')
     setOpenLesson(false)
@@ -299,7 +308,7 @@ function App(){
     {mode!=='base'&&<header><div className="wrap top">
       <Logo/>
         <button className="map-back" onClick={()=>navigate('base')}>← 返回地图</button>
-      <MapDrawer mode={mode} go={navigate}/>
+      <MapDrawer mode={mode} go={navigate} gesture={gesture} onGesture={enterGesture}/>
       <span className="location">{modeName}</span>
       <button className="archive" onClick={()=>setDialog('archive')}><Icon k="archive"/>飞行档案{archive.length>0&&<b>{archive.length}</b>}</button>
       <div className="companion">
@@ -318,11 +327,11 @@ function App(){
           setWind(speed)
           navigate('tunnel')
           window.scrollTo(0,0)
-        }}/>:mode==='tower'?<TowerModule key={home} {...{mode,mission,design,windSpeed:wind,primary,time,resetView:home,onNavigate:navigate}}
+        }}/>:mode==='tower'?<TowerModule key={home} practice={gesture} onPractice={setPractice} {...{mode,mission,design,windSpeed:wind,primary,time,resetView:home,onNavigate:navigate}}
           onAsk={()=>setDialog('mentor')}/>:mode==='base'?<section className={arrival?'island-map arriving':labels?'island-map':'island-map hide-names'} aria-label="晴空岛地图">
           {arrival&&<Arrival finish={finishArrival}/>}
           <World arriving={arrival} {...{mode,mission,design,windSpeed:wind,primary,time,resetView:home,onNavigate:navigate}}/>
-          {!tour&&!arrival&&<MapDrawer mode={mode} go={navigate}/>}
+          {!tour&&!arrival&&<MapDrawer mode={mode} go={navigate} onGesture={enterGesture}/>}
           {!tour&&!arrival&&<MapGull count={archive.length} hint={coachText} labels={labels} toggleLabels={()=>setLabels(v=>!v)}
             archive={()=>setDialog('archive')} mentor={()=>setDialog('mentor')} chat={()=>setGullChat(true)}
             reset={()=>{setHome(v=>v+1);setLabels(true)}}

@@ -6,6 +6,9 @@
 .map-tab:hover {background:#ffda72}
 .landmark {display:block;width:28px;height:28px;flex:none}
 .ocean .map-tab {position:absolute;top:max(18px,env(safe-area-inset-top));right:max(20px,env(safe-area-inset-right));z-index:6}
+.ocean .gesture-tab {left:max(16px,env(safe-area-inset-left));right:auto;background:#ffda72}
+.ocean .gesture-tab:hover {background:#ffebae}
+.atlas-stops [data-site=gesture] .atlas-tile {background:#ffda72}
 dialog.map-drawer {
   inset:0 0 0 auto; margin:0; height:100dvh;max-height:100%; width:min(348px,90vw);max-width:none;
   padding:0;border:none;border-left:3px solid var(--ink);border-radius:0;

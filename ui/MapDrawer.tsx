@@ -70,7 +70,15 @@ function Landmark({id}:{id:Mode}){
   </svg>
 }
 
-export function MapDrawer({mode,go}:{mode:Mode;go:(id:Mode)=>void}){
+function HandMark(){
+  return <svg aria-hidden="true" className="landmark" viewBox="0 0 24 24" shapeRendering="crispEdges">
+    <path fill="#173952" d="M3 11h4V4h3V2h4v2h3v3h4v11h-2v3h-2v2H9v-3H7v-2H5v-3H3z"/>
+    <path fill="#fffbea" d="M5 12h2v2h2V6h1v5h2V4h1v7h2V6h1v6h2V9h1v8h-2v2H9v-2H7v-2H5z"/>
+    <path fill="#2a98c3" d="M10 19h7v2h-7zM1 3h2v4H1zm2-2h3v2H3zm17 1h2v3h-2z"/>
+  </svg>
+}
+
+export function MapDrawer({mode,go,gesture=false,onGesture}:{mode:Mode;go:(id:Mode)=>void;gesture?:boolean;onGesture:()=>void}){
   const drawer=useRef<HTMLDialogElement>(null)
   const [open,setOpen]=useState(false)
   const [preview,setPreview]=useState<Mode>()
@@ -82,9 +90,12 @@ export function MapDrawer({mode,go}:{mode:Mode;go:(id:Mode)=>void}){
   },[open,preview,mode])
   function visit(id:Mode){
     drawer.current?.close()
-    if(id!==mode)go(id)
+    if(id!==mode||gesture)go(id)
   }
   return <>
+    {mode==='base'&&<button className="map-tab gesture-tab" onClick={onGesture}>
+      <HandMark/><span>手势驾驶</span>
+    </button>}
     <button className="map-tab" aria-label="地图入口" aria-haspopup="dialog" aria-expanded={open}
       onClick={()=>{drawer.current?.showModal();setOpen(true)}}>
       <Landmark id="base"/><span>地图入口</span>
@@ -101,12 +112,18 @@ export function MapDrawer({mode,go}:{mode:Mode;go:(id:Mode)=>void}){
           {mode!=='base'&&<button onClick={()=>visit('base')}>返回全岛 ↗</button>}
         </div>
         <div className="atlas-stops" role="navigation" aria-label="岛上目的地">
-          {route.map(id=><button key={id} data-site={id} aria-current={mode===id?'page':undefined}
+          <button data-site="gesture" aria-current={gesture?'page':undefined}
+            onClick={()=>{drawer.current?.close();onGesture()}}>
+            <span className="atlas-tile"><HandMark/></span>
+            <span>手势驾驶<small>用手掌控制俯仰和滚转</small></span>
+            {gesture?<b>当前</b>:<i aria-hidden="true">›</i>}
+          </button>
+          {route.map(id=><button key={id} data-site={id} aria-current={!gesture&&mode===id?'page':undefined}
             onFocus={()=>setPreview(id)} onBlur={()=>setPreview(undefined)} onPointerEnter={()=>setPreview(id)}
             onPointerLeave={()=>setPreview(undefined)} onClick={()=>visit(id)}>
             <span className="atlas-tile"><Landmark id={id}/></span>
             <span>{pins.find(p=>p.mode===id)?.name}<small>{notes[id]}</small></span>
-            {mode===id?<b>当前</b>:<i aria-hidden="true">›</i>}
+            {!gesture&&mode===id?<b>当前</b>:<i aria-hidden="true">›</i>}
           </button>)}
         </div>
       </div>

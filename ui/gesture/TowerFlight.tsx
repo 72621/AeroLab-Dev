@@ -8,7 +8,7 @@ function load(){
   const url=new URL(import.meta.env.DEV?'./ui/gesture/tracker.ts':'./hand/tracker.js',document.baseURI)
   return import(/* @vite-ignore */ url.href) as Promise<typeof import('./tracker')>
 }
-export function TowerFlight({wind,area,exit,demo=false}:{wind:number;demo?:boolean;area:number;exit:(ready:boolean|'landed')=>void}){
+export function TowerFlight({wind,area,exit,demo=false,practice=false}:{wind:number;demo?:boolean;practice?:boolean;area:number;exit:(ready:boolean|'landed')=>void}){
   const root=useRef<HTMLDivElement>(null)
   const [host,setHost]=useState<ShadowRoot>()
   useLayoutEffect(()=>{
@@ -18,6 +18,7 @@ export function TowerFlight({wind,area,exit,demo=false}:{wind:number;demo?:boole
   },[])
   return <div ref={root}>{host&&createPortal(<>
     <style>{css}</style>
-    {demo?<Showcase label="返回塔台" close={()=>exit(false)}/>:<FlightDeck wind={wind} area={area} exit={exit} load={load}/>}
+    {demo?<Showcase label="返回塔台" close={()=>exit(false)}/>:<FlightDeck wind={wind} area={area} load={load}
+      exit={practice?undefined:exit} back={practice?()=>exit(false):undefined}/>}
   </>,host)}</div>
 }

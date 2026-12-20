@@ -8,6 +8,11 @@
   background: #fffcf3f5; box-shadow: 0 2px #102d497d; font-size: 13px; gap: 6px;
 }
 .atc-view .icon { width: 16px }
+.atc-practice {
+  position:absolute; bottom:16px; left:16px; padding:9px 14px; font-size:14px;
+  background:#ffda72; border:2px solid var(--ink); color:var(--ink); border-radius:8px;
+  box-shadow:0 3px var(--ink); font-weight:800;
+}
 .atc-marker {
   position: absolute; top: 0; left: 0; pointer-events: none; visibility: hidden; white-space: nowrap;
   color: white; background: #122e46ed; padding: 3px 8px; font-size: 12px; font-weight: 750;

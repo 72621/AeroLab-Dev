@@ -23,8 +23,8 @@ function Skeleton({points}:{points:Point[]}){
     </>}
   </svg>
 }
-type Props={wind?:number;area?:number;exit?:(airborne:boolean|'landed')=>void;load:()=>Promise<typeof import('./tracker')>}
-export function FlightDeck({wind=0,area=15,exit,load}:Props){
+type Props={wind?:number;area?:number;back?:()=>void;exit?:(airborne:boolean|'landed')=>void;load:()=>Promise<typeof import('./tracker')>}
+export function FlightDeck({wind=0,area=15,exit,back,load}:Props){
   const [tour,setTour]=useState(()=>!exit&&new URLSearchParams(location.search).get('route')==='1')
   const [assist,setAssist]=useState(true)
   const recording=useRef<Frame[]>([])
@@ -32,7 +32,7 @@ export function FlightDeck({wind=0,area=15,exit,load}:Props){
   const route=useRef(itinerary())
   const [progress,report]=useState(itinerary)
   const runway=!!exit||tour
-  const offline=runway&&location.protocol==='file:'
+  const offline=location.protocol==='file:'
   const initial=():Departure=>runway?departure(wind):{...spawn(),phase:'free'}
   const [cockpit,setCockpit]=useState(runway)
   const pose=useRef(level()),held=useRef(new Set<string>()),video=useRef<HTMLVideoElement>(null)
@@ -49,8 +49,8 @@ export function FlightDeck({wind=0,area=15,exit,load}:Props){
   const settled=axes.phase==='stop'||progress.leg==='complete'||progress.leg==='retry'
   const config=useRef({gain,zone,tau,paused,flying,cruise,tour,assist,settled})
   config.current={gain,zone,tau,paused,flying,cruise,tour,assist,settled}
-  const [move,changeMode]=useState(false)
-  const mode=useRef(false),reset=useRef(0)
+  const [move,changeMode]=useState(!!back)
+  const mode=useRef(move),reset=useRef(0)
   const neutral=useRef<Axes|null>(null)
   const [calibrated,ready]=useState(false)
   const [preview,show]=useState(false)
@@ -201,8 +201,8 @@ export function FlightDeck({wind=0,area=15,exit,load}:Props){
     ?axes.speed<rotateSpeed?'滑跑中 · 等待空速达到 29 m/s':camera?'现在抬头 · 抬高手掌':'现在抬头 · 按住 W 或抬头'
     :free?tour?instruction(axes,progress):'':'辅助爬升 · 保持航向'
   if(review)return <Replay frames={recording.current} area={area} close={()=>{setReview(false);pause(false)}}/>
-  return <main>
-    <header> {exit?<button className="exit" onClick={()=>exit(done?'landed':free&&!tour)}>{done?'返回塔台复位':tour?'退出环飞，返回塔台':free?'返回塔台移交':'退出接管'}</button>:<a href="./">‹ 云端造物局</a>}<h1>晴空 217 · {tour?'海岛环飞':runway?'跑道 02':'自由飞行'}</h1><b>{runway?'118.70 MHz':'原型 02'}</b></header>
+  return <main className={back?'practice':undefined}>
+    <header> {back?<button className="exit" onClick={back}>返回塔台</button>:exit?<button className="exit" onClick={()=>exit(done?'landed':free&&!tour)}>{done?'返回塔台复位':tour?'退出环飞，返回塔台':free?'返回塔台移交':'退出接管'}</button>:<a href="./">‹ 云端造物局</a>}<h1>晴空 217 · {tour?'海岛环飞':runway?'跑道 02':back?'手势驾驶':'自由飞行'}</h1><b>{runway?'118.70 MHz':'自由飞行'}</b></header>
     <div className="layout">
       <section>
         <div className="routebar">
@@ -222,7 +222,7 @@ export function FlightDeck({wind=0,area=15,exit,load}:Props){
             <div className="views"><button onClick={()=>setCockpit(!cockpit)}>{cockpit?'外部视角':'驾驶舱'}</button>
             {!cockpit&&<button onClick={()=>view(!side)}>{side?'切回追尾':'侧后视角'} ↗</button>}</div></div>
           <Effects event={event}/>
-          <div className="notice">{paused&&!frozen?'已暂停':runway&&hint?hint:!flying?'姿态练习 · 点击开始飞行':camera&&!calibrated?'等待校准':axes.height<floor+8?'低空保护 · 抬头爬升':axes.height>ceiling-8?'高度上限 · 压低机头':''}</div>
+          <div className="notice">{paused&&!frozen?'已暂停':camera&&!calibrated?'等待手掌校准':runway&&hint?hint:!flying?'姿态练习 · 点击开始飞行':axes.height<floor+8?'低空保护 · 抬头爬升':axes.height>ceiling-8?'高度上限 · 压低机头':''}</div>
           <div className="gauges" hidden={cockpit}>{(['pitch','roll'] as const).map((k,i)=><div key={k}>
             {i?'滚转':'俯仰'}　{Math.round(axes[k])}°<span><i style={{left:50+axes[k]*(i?.86:1.7)+'%'}}/></span>
           </div>)}</div>
@@ -257,7 +257,7 @@ export function FlightDeck({wind=0,area=15,exit,load}:Props){
           <button onClick={()=>restart()}>回到起点</button>
         </div>
         <div className="coach"><Gull pose={paused?'rest':camera?'fly':'point'}/>
-          <p>{status&&!camera?status:tour&&(!camera||calibrated)?(
+          <p>{status&&!camera?status:back&&!camera&&!flying?'开启摄像头，掌心朝向镜头，在画面中央停一下。校准后移动手掌练习转向，也可以用 W、A、S、D 或下方按钮。':tour&&(!camera||calibrated)?(
             done?'晴空 217 已停稳！接地下沉率 '+progress.impact.toFixed(1)+' m/s。可以关闭松手领航，再挑战一次。':
             retry?'点击重试航段，从目标前方 300 米重新切入。之前的飞行时间保留。':
             stopped?'点击重新排队。下次在空速达到 29 m/s 后抬头。':!free?'空速达到 29 m/s 后抬头，离地后回平。穿过金色航标，沿航线返回跑道 02。':
@@ -278,7 +278,7 @@ export function FlightDeck({wind=0,area=15,exit,load}:Props){
           <video playsInline muted ref={video} style={{opacity:preview?1:0}}/>
           <Skeleton points={points}/>
           {!camera&&<Gull pose="wave"/>}
-          <span role="status">{camera?(paused?'已暂停 · 点击继续':status):'摄像头未开启'}</span>
+          <span role="status">{camera&&paused?'已暂停 · 点击继续':status||'摄像头未开启'}</span>
         </div>
         <button className="primary" disabled={offline} onClick={()=>switchMode(!camera)}>{camera?'关闭摄像头':'开启摄像头'}</button>
         {camera&&<div className="modes">{['倾斜手掌','移动手掌'].map((label,i)=><button key={label} aria-pressed={move===!!i} onClick={()=>{mode.current=!!i;changeMode(!!i);calibrate()}}>{label}</button>)}</div>}

@@ -79,7 +79,9 @@ function useRadioPlayback() {
   return {play, stop, toggle, enabled, failed}
 }
 
-export function TowerModule({onAsk, ...scene}: SceneProps & {onAsk: () => void}) {
+export function TowerModule({onAsk, practice, onPractice, ...scene}: SceneProps & {
+  onAsk: () => void; practice:boolean; onPractice:(active:boolean)=>void
+}) {
   const wind = scene.mission.headwind
   const rounds = useMemo(() => towerLesson(wind), [wind])
   const [radio, setRadio] = useState(startRadio)
@@ -136,6 +138,7 @@ export function TowerModule({onAsk, ...scene}: SceneProps & {onAsk: () => void})
     if (!next.error) requestAnimationFrame(()=>focus.current?.focus({preventScroll:true}))
   }
 
+  if(practice)return <TowerFlight key="practice" practice wind={wind} area={scene.design.area} exit={()=>onPractice(false)}/>
   if(demo)return <TowerFlight demo wind={wind} area={scene.design.area} exit={()=>setDemo(false)}/>
   if(branch==='deck')return <TowerFlight wind={wind} area={scene.design.area} exit={airborne=>{
     window.scrollTo(0,0)
@@ -152,7 +155,8 @@ export function TowerModule({onAsk, ...scene}: SceneProps & {onAsk: () => void})
           <Icon name="view"/>{closeUp ? '返回席位' : '跑道特写'}
         </button>
         {boarding>0&&<div className="atc-transfer" role="status">晴空 217　·　正在进入驾驶舱</div>}
-        <span className="gesture">拖动环视 · 滚轮缩放</span>
+        <button className="atc-practice" disabled={!!boarding}
+          onClick={()=>{playback.stop();onPractice(true)}}>手势驾驶 ↗</button>
       </section>
       <section className="panel" aria-label="塔台指挥演练" inert={!!boarding}>
         <div className="heading">

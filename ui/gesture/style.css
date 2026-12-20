@@ -69,6 +69,20 @@ button:disabled{opacity:.65}
 .gauges[hidden]{display:none}
 .canopy~.notice{bottom:37%}
 .exit{color:#19364c}
+.practice header .exit{background:#fff8de}
+.practice .monitor span{text-align:center;max-width:96%}
+@media(max-width:850px){
+  .practice{padding-top:0}
+  .practice header{margin-bottom:12px}
+  .practice .layout{gap:12px}
+  .practice aside{display:contents}
+  .practice aside > :is(h2:first-child,.monitor,.primary,.modes,small:first-of-type){order:-1}
+  .practice .monitor{height:128px}
+  .practice .monitor :is(video,svg:not(.pixel-gull)){width:170px;left:50%;margin-left:-85px}
+  .practice .monitor span{font-size:12px;padding:4px 7px}
+  .practice aside > small:first-of-type{text-align:center}
+  .practice .stage{min-height:252px}
+}
 @media(max-width:1260px){.tape{top:70px}}
 @media(max-width:850px){.tape{top:46px}.views button{font-size:12px;padding:5px}}
 
