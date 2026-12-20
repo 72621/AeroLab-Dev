@@ -3,7 +3,7 @@ import gull from '../ui/gull.svg'
 import { missions } from '../physics/flight'
 import { Recovery } from './Recovery'
 import { SpaceScene, facts, parts } from './SpaceScene'
-import { clamp, dt, fly, liftoff, standard, type Plan, type Point } from './voyage'
+import { clamp, dt, fly, landingAt, landingTrace, liftoff, standard, type Plan, type Point } from './voyage'
 import { grade, type State } from './landing'
 import type { Scores } from './mission'
 import './space.css'
@@ -165,55 +165,78 @@ export function Expedition({
   const demo = mode === 2
   const split = flight.split.t
   const upperEnd = flight.upperEnd
-  const end = target === '入轨' ? upperEnd : flight.duration
+  const [resetView, resetCamera] = useState(0)
+  const [manualTrace, setManualTrace] = useState<State[]>()
+  const automatic = useMemo(() => landingTrace(flight.entry), [flight])
+  const trace = manualTrace ?? automatic
+  const finish = trace[trace.length - 1]
+  const cinematic = target === '全程' && (demo || auto || replay || scene === 'result')
+  const end = target === '入轨' ? upperEnd : flight.duration + (cinematic ? finish.t + 2 : 0)
+  const port = cinematic && time >= flight.duration ? landingAt(trace, time - flight.duration) : undefined
+  const touchdown = port?.y === 0
   const after = time >= split
   const lower =
     after &&
     target === '全程' &&
-    (track === '一级' || (track === '导播' && time >= Math.min(upperEnd, end - 5)))
+    (!!port || track === '一级' || (track === '导播' && time >= Math.min(upperEnd, flight.duration - 5)))
   const path = !after ? flight.ascent : lower ? flight.lower : flight.upper
   const frame = sample(path, after ? time - split : time)
   const deployed = flight.insertion !== undefined && time >= flight.insertion
-  const stage = shop
-    ? '总装厂房'
-    : time < 0
-      ? '点火准备'
-      : !after
-        ? time < flight.maxQ.t
-          ? '动力上升'
-          : '俯仰转弯'
-        : lower
-          ? frame.lit
-            ? '再入减速'
-            : frame.up > 0
-              ? '一级滑行'
-              : '一级返回'
-          : time < split + 1.2
-            ? '级间分离'
-            : deployed
-              ? '卫星入轨'
-              : frame.lit
-                ? '二级加速'
-                : frame.h <= 0
-                  ? '返回地表'
-                  : '二级滑行'
-  const hint = shop
-    ? facts[part]
-    : time < 0
-      ? '检查推进剂余量。只有推力超过重力，火箭才能离开发射台。'
-      : !after
-        ? '动压取决于空气密度和速率的平方。上升时空气变稀，速度却在增加，观察动压何时见顶。'
-        : lower
-          ? frame.h < 50
-            ? '一级保留的推进剂用于再入和着陆。靠近海面时，注意下降速度和水平漂移。'
-            : '分离后一级仍有向上的速度。观察竖速如何过零，再比较两级的横向速度。'
-          : time < split + 4
-            ? facts[1]
-            : deployed
-              ? '卫星释放！它正沿着弯曲的轨道自由下落，太阳能板开始展开。'
-              : frame.lit
-                ? facts[2]
-                : facts[4]
+  const stage = port
+    ? touchdown
+      ? grade(port).label
+      : port.power > 0
+        ? '着陆反推'
+        : '接近甲板'
+    : shop
+      ? '总装厂房'
+      : time < 0
+        ? '点火准备'
+        : !after
+          ? time < flight.maxQ.t
+            ? '动力上升'
+            : '俯仰转弯'
+          : lower
+            ? frame.lit
+              ? '再入减速'
+              : frame.up > 0
+                ? '一级滑行'
+                : '一级返回'
+            : time < split + 1.2
+              ? '级间分离'
+              : deployed
+                ? '卫星入轨'
+                : frame.lit
+                  ? '二级加速'
+                  : frame.h <= 0
+                    ? '返回地表'
+                    : '二级滑行'
+  const hint = port
+    ? touchdown
+      ? '触地下降速度 ' +
+        Math.abs(port.vy).toFixed(2) +
+        ' m/s，水平偏移 ' +
+        Math.abs(port.x).toFixed(2) +
+        ' m。' +
+        (grade(port).label === '完美着陆' ? '一级已安全停稳。' : '检查下降速度、倾角和落点，比较反推时机。')
+      : '盯住甲板中心。向上的合力会先减小下降速度，着陆腿将在接近甲板时展开。'
+    : shop
+      ? facts[part]
+      : time < 0
+        ? '检查推进剂余量。只有推力超过重力，火箭才能离开发射台。'
+        : !after
+          ? '动压取决于空气密度和速率的平方。上升时空气变稀，速度却在增加，观察动压何时见顶。'
+          : lower
+            ? frame.h < 50
+              ? '一级保留的推进剂用于再入和着陆。靠近海面时，注意下降速度和水平漂移。'
+              : '分离后一级仍有向上的速度。观察竖速如何过零，再比较两级的横向速度。'
+            : time < split + 4
+              ? facts[1]
+              : deployed
+                ? '卫星释放！它正沿着弯曲的轨道自由下落，太阳能板开始展开。'
+                : frame.lit
+                  ? facts[2]
+                  : facts[4]
   const medals = [
     [log.length, '首次飞行'],
     [log.some((v) => v.peak >= 100), '太空旅人'],
@@ -222,7 +245,8 @@ export function Expedition({
     [log.some((v) => v.manual && v.landing === '完美着陆'), '王牌驾驶员'],
     [log.some((v) => v.orbit && v.landing === '完美着陆'), '全程圆满'],
   ] as const
-  function record(s?: State, manual = false) {
+  function record(s?: State, manual = false, history?: State[]) {
+    if (history) setManualTrace(history)
     const entry = {
       plan,
       peak: flight.peak,
@@ -240,6 +264,7 @@ export function Expedition({
     }
   }
   function start() {
+    setManualTrace(undefined)
     setReplay(false)
     save({})
     seek(-5)
@@ -273,9 +298,11 @@ export function Expedition({
   useEffect(() => {
     if (scene !== 'flight' || time < end || !playing) return
     play(false)
-    if (replay) {
+    if (replay) setScene('result')
+    else if (cinematic) {
+      record(finish)
+      save({ auto: finish })
       setScene('result')
-      view('轨迹')
     } else if (target === '全程') setScene('landing')
     else {
       record()
@@ -334,7 +361,8 @@ export function Expedition({
           recap,
           review: () => {
             setScene('result')
-            view('轨迹')
+            follow('导播')
+            view('跟随')
           },
         }}
       />
@@ -355,12 +383,20 @@ export function Expedition({
             mute(false)
           }}
           camera={camera}
+          resetView={resetView}
+          port={port}
           lower={lower}
         />
         <div className="space-hud">
           <b>{stage}</b>
           {shop ? (
-            <span>拖动旋转 · 滚轮或双指缩放</span>
+            <span>360° 拖动环视 · 双指缩放平移</span>
+          ) : port ? (
+            <>
+              <span>高度 {port.y.toFixed(1)} m</span>
+              <span>下降 {-Number(port.vy.toFixed(1))} m/s</span>
+              <span>余油 {port.fuel.toFixed(0)}%</span>
+            </>
           ) : (
             <>
               <span>
@@ -378,9 +414,14 @@ export function Expedition({
         {!shop && time < 0 && <div className="space-count">{Math.ceil(-time)}</div>}
         <div className="space-tools">
           {shop ? (
-            <button aria-pressed={expanded} onClick={() => expand(!expanded)}>
-              {expanded ? '重新组装' : '拆解火箭'}
-            </button>
+            <>
+              <button onClick={() => resetCamera((v) => v + 1)}>复位视角</button>
+              <button aria-pressed={expanded} onClick={() => expand(!expanded)}>
+                {expanded ? '重新组装' : '拆解火箭'}
+              </button>
+            </>
+          ) : port ? (
+            <span>甲板跟随镜头</span>
           ) : (
             cameras.map((c) => (
               <button key={c} aria-pressed={camera === c} onClick={() => view(c)}>
@@ -409,6 +450,18 @@ export function Expedition({
         </div>
         {shop ? (
           <>
+            <button
+              className="primary"
+              onClick={() => {
+                setMode(2)
+                setTarget('全程')
+                mute(false)
+                speed(1)
+                start()
+              }}
+            >
+              一键观看 · 发射到回收
+            </button>
             <div className="space-row">
               {modes.map((m, i) => (
                 <button
@@ -533,8 +586,31 @@ export function Expedition({
                     </b>
                   ),
               )}
-            <strong>{after ? (lower ? '一级返回段' : '二级飞行段') : '组合体上升段'}</strong>
-            <Charts path={path.slice(0, path.indexOf(frame) + 1)} />
+            {scene === 'result' && target === '全程' && (
+              <button
+                className="secondary"
+                onClick={() => {
+                  setAuto(false)
+                  setReplay(false)
+                  setScene('landing')
+                }}
+              >
+                手动重试末段
+              </button>
+            )}
+            <strong>
+              {port ? '一级着陆段' : after ? (lower ? '一级返回段' : '二级飞行段') : '组合体上升段'}
+            </strong>
+            {port ? (
+              <div className="space-summary">
+                甲板偏移 {port.x.toFixed(1)} m · 倾角 {port.angle.toFixed(1)}°
+                <p>
+                  反推功率 {Math.round(port.power * 100)}% · 横速 {port.vx.toFixed(1)} m/s
+                </p>
+              </div>
+            ) : (
+              <Charts path={path.slice(0, path.indexOf(frame) + 1)} />
+            )}
             <input
               type="range"
               aria-label="任务时间轴"
@@ -550,9 +626,11 @@ export function Expedition({
             <div className="space-row">
               <button onClick={() => seek(0)}>离架</button>
               <button onClick={() => seek(split)}>分离</button>
-              <button onClick={() => seek(end - 3)}>{target === '全程' ? '接近海面' : '入轨检查'}</button>
+              <button onClick={() => seek(target === '全程' ? flight.duration - 2 : end - 3)}>
+                {target === '全程' ? '接近海面' : '入轨检查'}
+              </button>
             </div>
-            {target === '全程' && (
+            {target === '全程' && !port && (
               <div className="space-row">
                 {['导播', '一级', '二级'].map((v) => (
                   <button key={v} aria-pressed={track === v} onClick={() => follow(v)}>
@@ -574,6 +652,8 @@ export function Expedition({
               <div className="space-row">
                 <button
                   onClick={() => {
+                    view('跟随')
+                    follow('导播')
                     setReplay(true)
                     seek(-5)
                     setScene('flight')
@@ -585,18 +665,20 @@ export function Expedition({
                 <button onClick={start}>重新发射</button>
               </div>
             )}
-            {after && (
+            {after && !port && (
               <p>
                 一级高度 {sample(flight.lower, time - split).h.toFixed(1)} · 二级高度{' '}
                 {sample(flight.upper, time - split).h.toFixed(1)}
               </p>
             )}
             <p>
-              {camera === '轨迹'
-                ? '白色为上升轨迹，黄色为二级，青色为一级。拖动星球可以改变视角。'
-                : after
-                  ? '分离后两级独立飞行。切换一级或二级，对比同一时刻的运动。'
-                  : '比较竖直与横向运动。随着火箭转弯，推力逐渐用于积累横向速度。'}
+              {port
+                ? '末段回放使用实际着陆数据。可拖动时间轴查看反推与触地瞬间。'
+                : camera === '轨迹'
+                  ? '白色为上升轨迹，黄色为二级，青色为一级。拖动星球可以改变视角。'
+                  : after
+                    ? '分离后两级独立飞行。切换一级或二级，对比同一时刻的运动。'
+                    : '比较竖直与横向运动。随着火箭转弯，推力逐渐用于积累横向速度。'}
             </p>
           </>
         )}

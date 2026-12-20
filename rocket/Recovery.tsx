@@ -169,7 +169,7 @@ export function Recovery({ back, launch, scores, save, journey }: {
   journey?: {
     entry: State
     auto: boolean
-    record: (s: State, manual: boolean) => void
+    record: (s: State, manual: boolean, trace: State[]) => void
     recap: React.ReactNode
     review: () => void
   }
@@ -187,6 +187,7 @@ export function Recovery({ back, launch, scores, save, journey }: {
   const keys = useRef(new Set<string>())
   const current = useRef(state)
   const first = useRef<Ignition | null>(null)
+  const trace=useRef([state])
   const sky = useRef<HTMLDivElement>(null)
   const [zoom, setZoom] = useState(1)
   const done = phase === 'done',
@@ -200,6 +201,7 @@ export function Recovery({ back, launch, scores, save, journey }: {
     keys.current.clear()
     first.current = null
     current.current = journey?.entry ?? initial()
+    trace.current=[current.current]
     draw(current.current)
     setMode(next)
     setPhase('running')
@@ -250,6 +252,7 @@ export function Recovery({ back, launch, scores, save, journey }: {
         const cmd = auto ? pilot(s) : manual(s, input)
         if(!first.current&&cmd.power>0&&s.fuel>1e-6)first.current={height:s.y,speed:-s.vy}
         s = step(s, cmd.power, cmd.turn, 1 / 120)
+        if(journey)trace.current.push(s)
         debt -= 1 / 120
       }
       current.current = s
@@ -260,7 +263,7 @@ export function Recovery({ back, launch, scores, save, journey }: {
           record('landing',label==='完美着陆'?2:label==='硬着陆'?1:0)
         }
         setPhase('done')
-        journey?.record(s, !auto)
+        journey?.record(s, !auto, trace.current)
         save((old) => ({ ...old, [mode]: s }))
         return
       }

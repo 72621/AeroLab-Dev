@@ -146,7 +146,7 @@ export function TowerModule({onAsk, ...scene}: SceneProps & {onAsk: () => void})
   return <div className={'atc'+(boarding?' boarding':'')}>
     <div className="layout">
       <section className="viewer" aria-label="晴空岛塔台控制室">
-        <World {...scene} resetView={reset} tower={{stage:cleared?2:stage, started, closeUp,boarding}}/>
+        <World {...scene} resetView={reset} tower={{stage:cleared?2:stage, started:cleared?0:started, closeUp,boarding}}/>
         <div className="hud"><Icon name="radio"/>塔台<em/>118.70 MHz</div>
         <button className="atc-view" aria-pressed={closeUp} onClick={() => setCloseUp(v => !v)}>
           <Icon name="view"/>{closeUp ? '返回席位' : '跑道特写'}
@@ -166,7 +166,7 @@ export function TowerModule({onAsk, ...scene}: SceneProps & {onAsk: () => void})
             <b>{i < stage ? <Icon name="check"/> : i + 1}</b>{item.title}
           </li>)}
         </ol>
-        <TowerDiagram step={step} stage={stage} wind={wind} started={started}/>
+        <TowerDiagram step={step} stage={cleared?2:stage} wind={wind} started={cleared?0:started}/>
         <div className="atc-call" aria-live="polite">
           <div><Pilot/><b>晴空 217</b><span>{answered ? '通话回顾' : '飞行员呼叫'}</span>
             <button aria-label="通话语音" aria-pressed={playback.enabled} title="开启后自动播放双方通话"

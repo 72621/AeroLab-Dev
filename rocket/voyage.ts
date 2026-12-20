@@ -1,4 +1,4 @@
-import { initial } from './landing'
+import { initial, pilot, step, type State } from './landing'
 
 export type Plan = { load: number; power: number; reserve: number }
 export const standard: Plan = { load: 5, power: 100, reserve: 20 }
@@ -107,3 +107,17 @@ export function fly(p: Plan) {
   return { upperEnd, insertion, ascent, upper, lower, split, peak, maxQ, orbit, entry, duration: b.t }
 }
 export type Journey = ReturnType<typeof fly>
+
+export function landingTrace(entry: State) {
+  const frames = [entry]
+  let state = entry
+  while (state.y > 0 && state.t < 120) {
+    const command = pilot(state)
+    state = step(state, command.power, command.turn, 1 / 120)
+    frames.push(state)
+  }
+  return frames
+}
+export function landingAt(frames: State[], t: number) {
+  return frames[Math.min(frames.length - 1, Math.max(0, Math.floor(t * 120)))]
+}
