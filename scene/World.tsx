@@ -26,12 +26,7 @@ const home:Record<Mode,View>={
   recovery:{yaw:0,pitch:0,zoom:1},
   rocket:{yaw:0,pitch:0,zoom:1}
 }
-// 基地全景：扩大到包含北侧大陆与南侧学习工坊后的岛屿范围。
-const baseYaw=.29, basePitch=.59, baseSize=97
-// 基地标签锚点：六个可点击建筑。学习工坊在南侧高地上。
-const pinAnchors=[
-  {x:-15,y:7,z:-9},{x:15,y:8,z:-9},{x:3,y:.5,z:8},{x:34,y:10,z:19},{x:-23,y:2,z:31},{x:0,y:3.2,z:30.2}
-] as const
+const baseSize=94
 
 type RigProps = {
   mode:Mode
@@ -46,17 +41,21 @@ function Rig({mode,rig,closeUp,labels,planes,live}:RigProps){
   const pt=useMemo(()=>new T.Vector3(),[])
   const light=useRef<T.DirectionalLight>(null)
   const focus=useMemo(()=>new T.Object3D(),[])
+  const lastLayout=useRef<number[]>([])
   const radius=mode==='base'?70:mode==='workshop'?16:mode==='academy'?22:39
   useFrame(({size,camera})=>{
     const {width:w,height:h}=size
     const view=mode==='flight'?flightView(planes,rig.current):rig.current
-    const {yaw,pitch,zoom}=view
+    const {zoom}=view
+    const portrait=mode==='base'?T.MathUtils.smoothstep(h/w,1,1.65):0
+    const yaw=view.yaw+portrait*1.19
+    const pitch=Math.min(1.51,view.pitch+portrait*.36)
     target.set(0,2,0)
-    let scale=Math.min(w/76,h/45)*zoom
+    let scale=Math.min(w/40,h/30)*zoom
     if(mode==='base'){
-      // 全景机位：压缩比例让扩建后的岛屿（北侧大陆、南侧学习工坊）整体入画。
-      target.set(0,-1,4)
-      scale=Math.max(.0001,Math.min(w/baseSize,h/48)*zoom)
+      // 竖屏沿跑道方向看岛，保留两端的海上平台和学习工坊。
+      target.set(0,1,5+portrait*2)
+      scale=Math.max(.0001,Math.min(w/(baseSize-portrait*26),h/(53+portrait*25))*zoom)
     }
     if(mode==='tunnel'){
       target.set(0,0,0)
@@ -95,22 +94,43 @@ function Rig({mode,rig,closeUp,labels,planes,live}:RigProps){
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
     if(mode==='base'){
-      const boxes:{x:number;y:number}[]=[]
-      const mobile=w<540, gap=mobile?48:74
+      // 依据按钮实际尺寸避让，旋转和缩放后仍让每个入口留在屏幕内。
+      const layout=[w,h,yaw,pitch,zoom]
+      if(layout.every((value,i)=>value===lastLayout.current[i]))return
+      if(labels.current.filter(Boolean).length===pins.length)lastLayout.current=layout
+      const boxes:{x:number;y:number;half:number}[]=[]
+      const sizes=labels.current.map(el=>el&&[el.offsetWidth,el.offsetHeight])
       pins.forEach((pin,i)=>{
         const el=labels.current[i]
         if(!el)return
-        pt.set(pin.point.x,pin.point.y,pin.point.z).project(camera)
-        const x0=(pt.x+1)*w/2, y0=(1-pt.y)*h/2
-        const x=T.MathUtils.clamp(x0,gap/2,w-gap/2)
-        let y=T.MathUtils.clamp(y0,pin.mode==='academy'?h-86:mobile?70:90,h-56)
-        for(const prev of boxes){
-          if(Math.abs(x-prev.x)<gap&&Math.abs(y-prev.y)<36)y=prev.y+38
+        pt.copy(pin.point).project(camera)
+        if(Math.abs(pt.x)>1.06||Math.abs(pt.y)>1.08){
+          el.style.visibility='hidden'
+          return
         }
-        el.style.visibility=x0<0||x0>w||y0<0||y0>h||y>h-40?'hidden':'visible'
-        el.style.left=x+'px'
-        el.style.top=y+'px'
-        boxes.push({x,y})
+        const [width,height]=sizes[i]!
+        const half=width/2+5
+        const x=T.MathUtils.clamp((pt.x+1)*w/2,half,w-half)
+        const step=height+5
+        const top=14+step/2, bottom=h-18-step/2
+        const anchor=T.MathUtils.clamp((1-pt.y)*h/2-step/2,top,bottom)
+        let y=anchor, placed=false
+        for(let n=0;n<=pins.length*2;n++){
+          const candidate=anchor+Math.ceil(n/2)*(n%2?-step:step)
+          if(candidate<top||candidate>bottom)continue
+          if(boxes.some(b=>Math.abs(x-b.x)<half+b.half&&Math.abs(candidate-b.y)<step-1))continue
+          placed=true
+          y=candidate
+          break
+        }
+        if(!placed){
+          el.style.visibility='hidden'
+          return
+        }
+        el.style.visibility='visible'
+        el.style.left=Math.round(x)+'px'
+        el.style.top=Math.round(y)+'px'
+        boxes.push({x,y,half})
       })
     }
     if(mode==='flight')planes.forEach((plane,i)=>{
@@ -208,7 +228,7 @@ export function World(props:SceneProps & {tower?:TowerView;onLesson?:(id:Exhibit
           :mode==='tower'
             ?{fov:60,near:.04,far:490,position:[0,2.36,3.2]}
           :{near:.1,far:480,position:[35,65,100]}} dpr={1}
-        gl={{antialias:(mode==='academy'||mode==='tower')&&!live?.current,alpha:true,powerPreference:'high-performance'}}>
+        gl={{antialias:(mode==='base'||mode==='academy'||mode==='tower')&&!live?.current,alpha:true,powerPreference:'high-performance'}}>
         {mode==='academy'
           ?<Academy {...props} onHit={setHit} onLesson={props.onLesson}/>
           :<Rig key={mode} mode={mode} planes={planes} rig={rig} closeUp={props.tower?.closeUp} labels={labels} live={!!live?.current}/>}
@@ -218,10 +238,10 @@ export function World(props:SceneProps & {tower?:TowerView;onLesson?:(id:Exhibit
         {mode==='tower'&&props.tower&&<TowerScene view={props.tower} marker={marker} area={design.area}/>}
         {mode==='flight'&&<Airstrip obstacle={props.mission.obstacle} planes={planes}/>}
       </Canvas>
-    </div>:<div className="unsupported">当前浏览器未启用 WebGL 2。{mode==='tower'?'仍可用右侧面板演练塔台通话。':'仍可用参数面板和数据曲线完成实验。'}</div>}
+    </div>:<div className="unsupported">当前浏览器未启用 WebGL 2。{mode==='base'?'请选择下方的目的地。':mode==='tower'?'仍可用右侧面板演练塔台通话。':'仍可用参数面板和数据曲线完成实验。'}</div>}
     {mode==='tower' && supported && <span className="atc-marker" ref={marker}>晴空 217</span>}
-    {mode==='base' && supported && pins.map((p,i)=>
-      <button className={'pin pin'+i} key={p.mode} ref={v=>{labels.current[i]=v}}
+    {mode==='base' && pins.map((p,i)=>
+      <button data-guide={p.mode} className={supported?'pin pin'+i:'plain-pin'} key={p.mode} ref={v=>{labels.current[i]=v}}
         onClick={()=>onNavigate(p.mode)}><span/>{p.name}</button>)}
     {supported&&mode==='academy'&&<>
       <div className="academy-view">
@@ -248,7 +268,7 @@ export function World(props:SceneProps & {tower?:TowerView;onLesson?:(id:Exhibit
         aria-label={(i?'蓝机':'橙机')+'高度'} ref={v=>{labels.current[i]=v}}>
         {p.sample.height.toFixed(1)} m
       </span>)}
-    {supported&&mode!=='academy'&&<div className="camera-tools">
+    {supported&&mode!=='academy'&&mode!=='base'&&<div className="camera-tools">
       <button aria-label="放大场景" onClick={()=>zoom(1.2)}>+</button>
       <button aria-label="缩小场景" onClick={()=>zoom(1/1.2)}>−</button>
       <button aria-label="复位视角" onClick={reset}>⟲</button>

@@ -1,5 +1,5 @@
 .atc .layout { grid-template-columns: minmax(0,1fr) clamp(354px,31%,404px) }
-.atc .panel { gap: 15px; min-width: 0 }
+.atc .panel { gap: 13px; min-width: 0 }
 .atc .viewer { min-height: clamp(510px,65vh,650px) }
 .world.tower { background: linear-gradient(#2ea5ea, #8de0f7 20%, #dcf7fa 36%) }
 .atc .hud .icon { color: var(--sun); width: 17px }
@@ -27,34 +27,50 @@
 .atc-progress [aria-current] { color: var(--ink) }
 .atc-progress [aria-current] b { background: var(--sun); border: 1.5px solid var(--ink) }
 .atc-progress .done b { background: #167860; color: white }
-.atc-strip { display: flex; justify-content: space-between; padding: 10px 0; border-block: 1px dashed #bbced4 }
-.atc-strip small, .atc-strip strong { display: block }
-.atc-strip small, .atc-call span, .atc-call small { font-size: 12px; color: var(--muted) }
-.atc-strip strong { font-size: 15px }
+.atc-diagram { display: block; width: 100%; max-height: 128px; border-radius: 9px; font-size: 14px; font-weight: 750; text-anchor: middle; fill: currentColor }
+@media (prefers-reduced-motion:no-preference) {
+  .motion-1 .atc-taxi { animation: atc-taxi ease-in-out; animation-duration: inherit }
+  .motion-2 .atc-car { animation: atc-exit ease-in-out; animation-duration: inherit }
+  .motion-3 .atc-roll { animation: atc-takeoff ease-in; animation-duration: inherit }
+  .motion-4 .atc-link { animation: atc-connect ease-in-out; animation-duration: inherit }
+}
+@keyframes atc-taxi { from { transform: translate(42px,55px) } }
+@keyframes atc-exit { from { transform: translate(262px,22px) } }
+@keyframes atc-takeoff {
+  0%,36% { transform: translate(82px,55px) }
+  79% { transform: translate(208px,55px) }
+  92% { transform: translate(258px,33px) rotate(-20deg) }
+}
+@keyframes atc-connect { from { transform: translate(143px,36px) } }
+.atc-call span, .atc-call small { font-size: 12px; color: var(--muted) }
 .atc-call { border-radius: 9px; background: #e8f5f8; padding: 9px 13px 13px }
-.atc-call>div, .atc-answer h2 { display: flex; gap: 8px; align-items: center }
-.atc-pilot, .atc-call .pixel-gull { width: 32px; height: 32px; flex: none }
+.atc-call>div:first-child, .atc-answer h2 { display: flex; gap: 8px; align-items: center }
+.atc-pilot { width: 32px; height: 32px; flex: none }
 .atc-call p { margin-top: 6px; line-height: 1.6; min-height: 3.2em; text-wrap: pretty }
 .atc-call button, .atc-history p button { margin-left: auto; min-width: 30px; height: 30px; color: var(--sea); border-radius: 6px; background: #ffffffbc }
 .atc-call button { padding-inline: 7px; gap: 4px; font-size: 12px }
 .atc-call button[aria-pressed=true] { background: var(--sea); color: white }
 .atc-call button .icon { width: 16px }
-.atc-choices { padding: 0; margin: 0; border: none; min-width: 0 }
-.atc-choices legend { padding: 0; font-weight: 750; margin-bottom: 2px; font-size: 16px }
-.atc-choices label {
-  display: flex; align-items: center; gap: 9px; min-height: 40px; margin-top: 7px;
-  padding: 7px 10px; font-size: 14px; border: 1.5px solid #c7d6d9; border-radius: 7px; cursor: pointer;
-}
-.atc-choices label:hover { background: #f0f7f5; border-color: #85b7c7 }
-.atc-choices label:has(:checked) { background: #e6f5f9; border-color: var(--sea); box-shadow: inset 0 0 0 1px var(--sea) }
-.atc-choices input { margin: 0; width: 16px; height: 16px; flex: none; cursor: pointer }
-.atc .buttons { padding-top: 1px }
-.atc .buttons button { padding-inline: 11px; min-height: 46px; gap: 7px }
-.atc .primary:disabled { opacity: 1; background: #ffe292; box-shadow: inset 0 3px #fff2be,0 2px var(--ink); color: #6d571e }
-.atc-error { background: #fff1e7; color: #9a3a13 }
-.atc-answer { min-height: 168px; line-height: 1.65; font-size: 14px }
-.atc-answer h2 { color: #13724b; margin-bottom: 10px }
-.atc-answer p:last-child { margin-top: 9px; color: var(--muted) }
+.atc-lines p { display: flex; gap: 6px; min-height: 0; font-size: 14px; line-height: 1.5 }
+.atc-lines b { color: var(--sea); min-width: 43px }
+.atc-lines p+p b { color: #984316 }
+.atc-question h2, .atc-answer h2 { font-size: 17px; line-height: 1.45; outline: none }
+.atc-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin: 12px 0 }
+.atc-choices .secondary { min-height: 47px; font-size: 15px; padding: 7px 3px; background: #fff5d8 }
+.atc-choices button:enabled:hover, .atc-choices button:focus-visible { background: var(--sun); filter: none }
+.atc-choices button:disabled { background: #f0f1ef; border-color: #94a3ac; box-shadow: none; text-decoration: line-through }
+.atc-note { font-size: 13px; color: var(--muted); line-height: 1.55; min-height: 3.1em }
+.atc-error { color: #a84217; font-weight: 650 }
+.atc-answer h2 { color: #147053; margin-bottom: 7px }
+.atc-answer p { font-size: 14px; line-height: 1.65 }
+.atc .buttons { padding-top: 10px; justify-content: space-between; gap: 12px; border-top: 1px dashed #bbced4 }
+.atc .buttons button { gap: 4px; min-height: 40px; font-size: 14px }
+.atc .buttons .primary { padding: 6px 8px; max-width: 150px }
+.atc-log { color: var(--sea) }
+.atc-help { background: #e6f3f6; padding: 2px 10px 2px 5px; border-radius: 8px }
+.atc-help .pixel-gull { width: 33px }
+.atc-recap { background: #e8f5f8; border-radius: 8px; padding: 10px 12px; margin-bottom: 13px; font-size: 14px }
+.atc-recap b { display:block; margin-bottom: 3px }
 .atc-history { max-height: 80dvh }
 .atc-history h3 { margin-top: 18px; padding-bottom: 4px; border-bottom: 1px dashed var(--edge); font-size: 15px }
 .atc-history p { display: flex; gap: 10px; align-items: baseline; font-size: 14px; margin: 8px 0 }
@@ -66,8 +82,9 @@
 }
 @media(max-width:945px) {
   .atc .viewer { min-height: 0; height: clamp(258px,64vw,475px) }
-  .atc .panel { gap: 12px }
-  .atc-answer { min-height: 0 }
+  .atc .panel { gap: 10px }
+  .atc-note { min-height: 0 }
+  .atc-diagram { align-self: center; max-width: 370px }
 }
 @media(max-width:740px) {
   .atc-marker { font-size: 10px; padding: 2px 5px }
@@ -76,14 +93,21 @@
   .atc .gesture { font-size: 10px; padding: 3px 5px }
 }
 @media(max-width:500px) {
+  .atc .panel { gap: 8px; padding-block: 10px 12px }
+  .atc .viewer { height: clamp(222px,60vw,300px) }
+  .atc-call { padding: 7px 11px 9px }
+  .atc-choices { margin-block: 9px }
+  .atc .buttons { padding-top: 7px }
   .atc-marker { translate: -80% -100% }
   .atc-marker::after { left: calc(80% - 4px) }
 }
 @media(max-width:365px) {
   .atc-call>div { gap: 5px }
   .atc .atc-progress { font-size: 12px }
-  .atc .buttons button { font-size: 13px; padding-inline: 7px }
-  .atc-strip strong { font-size: 13px }
+  .atc .buttons button { font-size: 13px; padding-inline: 2px }
+  .atc-choices .secondary { font-size: 13px }
+  .atc .buttons { gap: 6px }
+  .atc .buttons .icon { width: 16px }
 }
 
 .atc .atc-board {width:100%;margin:8px 0}

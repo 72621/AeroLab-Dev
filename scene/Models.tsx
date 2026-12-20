@@ -13,11 +13,11 @@ import { Streamlines } from './Streamlines'
 export const pins = [
   {mode:'workshop', name:'设计工坊', point:new T.Vector3(-15,7,-9)},
   {mode:'tunnel', name:'虚拟风洞', point:new T.Vector3(15,8,-9)},
-  {mode:'tower', name:'塔台', point:new T.Vector3(0,10.2,-11)},
-  {mode:'flight', name:'极限试飞', point:new T.Vector3(3,.5,8)},
-  {mode:'rocket',name:'火箭工坊',point:new T.Vector3(34,5,19)},
-  {mode:'recovery',name:'海上回收',point:new T.Vector3(-23,0,31)},
-  {mode:'academy', name:'学习工坊', point:new T.Vector3(0,3.4,30.2)}] as const
+  {mode:'tower', name:'塔台', point:new T.Vector3(0,14,-11)},
+  {mode:'flight', name:'自动试飞', point:new T.Vector3(0,4.85,4)},
+  {mode:'rocket',name:'火箭工坊',point:new T.Vector3(34,9,19)},
+  {mode:'recovery',name:'海上回收',point:new T.Vector3(-23,1.5,31)},
+  {mode:'academy', name:'学习工坊', point:new T.Vector3(0,5.4,30.2)}] as const
 const orange='#ff7225', blue='#1186fe'
 
 export function Batch({mesh}:{mesh:T.InstancedMesh}) {
@@ -33,22 +33,26 @@ export function Plane({area,color=orange,incidence=0,rotor,power=125,paused=fals
   area:number;color?:string;incidence?:number;rotor?: number | MutableRefObject<number>;power?:number;paused?:boolean
 }) {
   const mesh=useMemo(()=>makePlane(area,color,incidence),[area,color,incidence])
+  return <>
+    <Batch mesh={mesh}/>
+    <Propeller rotor={rotor} power={power} paused={paused}/>
+  </>
+}
+
+export function Propeller({rotor,power=125,paused=false}:{rotor?:number|MutableRefObject<number>;power?:number;paused?:boolean}){
   const blades=useRef<T.Group>(null)
   useFrame((_,dt)=>{
     if(blades.current&&!paused){
       const rotorNow=typeof rotor==='number'?rotor:rotor?.current
-    blades.current.rotation.x=rotorNow??(blades.current.rotation.x+dt*(5+power*.052))
+      blades.current.rotation.x=rotorNow??(blades.current.rotation.x+dt*(5+power*.052))
     }
   })
-  return <>
-    <Batch mesh={mesh}/>
-    <group ref={blades} position={[propX,axleY,0]}>
+  return <group ref={blades} position={[propX,axleY,0]}>
       <mesh castShadow><boxGeometry args={[.12,2*propRadius,.19]}/><meshLambertMaterial color="#16293c"/></mesh>
       {[-1,1].map(k=><mesh key={k} position={[0,(propRadius-.13)*k,0]}>
         <boxGeometry args={[.13,.26,.2]}/><meshLambertMaterial color="#ffde77"/>
       </mesh>)}
     </group>
-  </>
 }
 
 export function Turbine({x,z,scale=1}:{x:number;z:number;scale?:number}){
@@ -76,7 +80,7 @@ export function Turbine({x,z,scale=1}:{x:number;z:number;scale?:number}){
 function Clouds(){
   const clouds=useRef<T.Group>(null)
   const mesh=useMemo(()=>blocks(b=>{
-    for(const [x,y,z,k] of [[23,6,-31,1.2],[-37,5,-16,.9],[41,5,3,.85],[-28,6,32,1.08]]){
+    for(const [x,y,z,k] of [[23,6,-31,1.2],[-25,5,-32,.9],[41,5,3,.85],[-36,6,48,.72]]){
       b(x,y,z,k*9,1.4,3,'#f4ffff')
       b(x+1.5,y+1,z-.3,k*5.2,1.9,3.4,'#fffefa')
       b(x+1.2,y+2,z,k*2.75,2,2.9,'#fffeec')
@@ -94,6 +98,18 @@ export function Island({design,onNavigate}:SceneProps) {
   const port=useMemo(makePort,[])
   const earth=useMemo(makeIsland,[]), waves=useMemo(makeWater,[]), academy=useMemo(makeAcademy,[]), tower=useMemo(makeTower,[])
   const fan=useRef<T.Group>(null), radar=useRef<T.Group>(null)
+  const yacht=useMemo(()=>blocks(b=>{
+    b(0,0,0,4.7,.56,1.62,'#194769')
+    b(0,.52,0,5.3,.34,1.9,'#fff9e1')
+    b(.35,.86,0,.13,5.24,.13,'#5f5345')
+    for(let j=0;j<7;j++){
+      const width=2.5-j*.32
+      b(.12-width/2,1+j*.66,0,width,.67,.12,j===2?'#ff8041':'#fffcde')
+      b(.58+width*.36,1+j*.53,0,width*.72,.54,.12,'#ffce58')
+    }
+    b(-.14,5.74,0,.98,.41,.16,'#fc5830')
+    for(const k of [-1,1])for(let i=0;i<5;i++)b(-2.1-i*1.3,0,k*(.84+i*.24),1-.09*i,.08,.24,'#c3fffc')
+  }),[])
   const details=useMemo(()=>({
     fan:blocks(b=>{
       for(let i=0;i<6;i++){
@@ -111,10 +127,17 @@ export function Island({design,onNavigate}:SceneProps) {
   useFrame(({clock},dt)=>{
     if(fan.current)fan.current.rotation.z-=dt*3
     if(radar.current)radar.current.rotation.y+=dt*.65
+    const t=clock.elapsedTime
+    ship.position.y=.14*Math.sin(t*1.7)
+    ship.rotation.x=.04*Math.sin(t*1.2)
+    yacht.position.set(13+15*Math.sin(t*.075),-1.58+.09*Math.sin(t*1.9),40+2.1*Math.cos(t*.075))
+    yacht.rotation.y=Math.atan2(2.1*Math.sin(t*.075),15*Math.cos(t*.075))
+    yacht.rotation.x=.08*Math.sin(t*1.55)
     waves.position.x=Math.sin(clock.elapsedTime*.75)*.46
     waves.position.z=Math.sin(clock.elapsedTime*.34)*.37
   })
   return <>
+    <Batch mesh={yacht}/>
     <group position={[-23,-.4,31]} scale={.58}><Batch mesh={deck}/></group><group position={[-34,-1.7,27]} scale={.55}><Batch mesh={ship}/></group>
     <group position={[34,0,19]}><Batch mesh={port}/></group><Batch mesh={waves}/><Batch mesh={earth}/><Batch mesh={academy}/>
     <group position={[0,-.34,-11]}><Batch mesh={tower}/></group>

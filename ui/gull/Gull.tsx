@@ -1,5 +1,5 @@
 // 在 gull.svg 的原始像素网格上延伸身体。所有动作共用帽子、耳机和脸部。
-export type Pose = 'wave'|'plan'|'point'|'fly'|'tower'|'space'|'cheer'|'think'|'teach'|'rest'
+export type Pose = 'wave'|'plan'|'point'|'fly'|'tower'|'space'|'cheer'|'think'|'teach'|'rest'|'dizzy'|'nap'
 
 const ink='#143245', white='#fff8e3', shade='#b5d9de', red='#f16440', yellow='#ffcf50'
 function Star({x,y}:{x:number;y:number}){
@@ -20,7 +20,9 @@ function Head({pose,talking}:{pose:Pose;talking:boolean}){
     {talking&&<g className="gull-beak">
       <path fill={ink} d="M21 19h8v4h-8z"/><path fill="#ee9330" d="M22 21h6v1h-6z"/>
     </g>}
-    {pose==='cheer'?<path fill={ink} d="M17 17v-2h1v-1h3v1h1v2h-2v-1h-1v1z"/>:
+    {pose==='dizzy'?<path className="gull-spiral" fill="none" stroke={ink} strokeWidth="1" d="M18.5 16.5h1v-2h-3v4h5v-5h-6"/>:
+      pose==='nap'?<path fill={ink} d="M16 16h1v1h3v-1h1v2h-5z"/>:
+      pose==='cheer'?<path fill={ink} d="M17 17v-2h1v-1h3v1h1v2h-2v-1h-1v1z"/>:
       <path className="gull-eye" fill={ink} d="M18 14h2v3h-2z"/>}
     <path fill={red} d="M9 9h13v3H9zm3-2h8v2h-8z"/>
     <path fill="#234e70" d="M5 13h7v8H5zm5-2h16v2H10z"/>
@@ -42,7 +44,7 @@ export function Gull({pose='rest',talking=false,className=''}:{pose?:Pose;talkin
         <path fill={ink} d="M7 25h8v13H7Z"/><path fill="#84deee" d="M9 27h5v9H9Z"/>
       </g>}
       {pose==='wave'&&<g className="gull-wave"><Wing/></g>}
-      {open&&<><Wing/><Wing left/></>}
+      {open&&<g className="gull-wings"><Wing/><Wing left/></g>}
       {pose==='point'&&<g>
         <path fill={ink} d="M27 26h19v5h-5v2H28Z"/><path fill={white} d="M30 28h14v1h-5v2h-9Z"/>
         <path fill={yellow} d="M38 24h2v-3h2v-3h2v-3h2v4h-2v3h-2v3h-4z"/>

@@ -32,48 +32,55 @@ export const deckY = .24
 export const propX = 3.62
 export const propRadius = 1.25
 
-export function makePlane(area:number, color:string, incidence=0) {
+export const partIds=['body','wing','tail','cabin','gear','engine'] as const
+export type PartId=typeof partIds[number]
+
+// 整机、组装件和零件缩略图共用同一份几何数据。
+export function makePlane(area:number, color:string, incidence=0, part?:PartId) {
   const span = wingSpan(area), chord = area/span
   const rubber = '#172638', shell = '#fff4d9', frame = '#123346'
   return blocks(b=>{
+    const draw=(id:PartId):Box=>!part||part===id?b:()=>{}
+    const body=draw('body'),wing=draw('wing'),tail=draw('tail')
+    const cabin=draw('cabin'),gear=draw('gear'),engine=draw('engine')
     // +X 是机头。机身与机轮始终共用 y=0 的接地面，工坊只转动机翼。
-    b(-.18,.87,0,5.84,1.02,1.32,color)
-    b(.32,.72,0,4.82,.24,1.16,shell)
-    b(-2.71,1.12,0,2.52,.7,.84,color)
-    b(-3.67,1.35,0,1.42,.51,.55,color)
-    b(-3.78,1.78,0,1.35,.58,.29,color)
-    b(-3.96,2.36,0,1.01,.53,.3,color)
-    b(-4.08,2.89,0,.78,.22,.31,shell)
-    b(-4.29,1.89,0,.3,.96,.33,frame)
-    b(-3.57,1.61,0,1.29,.16,3.9,color)
-    b(-3.77,1.57,0,.46,.08,3.75,frame)
+    body(-.18,.87,0,5.84,1.02,1.32,color)
+    body(.32,.72,0,4.82,.24,1.16,shell)
+    body(-2.71,1.12,0,2.52,.7,.84,color)
+    body(-3.67,1.35,0,1.42,.51,.55,color)
+    tail(-3.78,1.78,0,1.35,.58,.29,color)
+    tail(-3.96,2.36,0,1.01,.53,.3,color)
+    tail(-4.08,2.89,0,.78,.22,.31,shell)
+    tail(-4.29,1.89,0,.3,.96,.33,frame)
+    tail(-3.57,1.61,0,1.29,.16,3.9,color)
+    tail(-3.77,1.57,0,.46,.08,3.75,frame)
     // 发动机整流罩、散热口、螺旋桨轮毂
-    b(2.92,.88,0,.93,1.12,1.42,color)
-    b(2.58,.86,0,.19,1.16,1.45,shell)
-    b(3.35,1.01,0,.36,.84,1.06,frame)
-    b(propX,axleY-.22,0,.41,.44,.44,color)
-    b(propX+.25,axleY-.14,0,.14,.28,.28,shell)
+    engine(2.92,.88,0,.93,1.12,1.42,color)
+    engine(2.58,.86,0,.19,1.16,1.45,shell)
+    engine(3.35,1.01,0,.36,.84,1.06,frame)
+    engine(propX,axleY-.22,0,.41,.44,.44,color)
+    engine(propX+.25,axleY-.14,0,.14,.28,.28,shell)
     // 玻璃座舱和窗框
-    b(.39,1.89,0,2.18,.79,1.21,frame)
-    b(.42,2.66,0,1.96,.12,1.29,shell)
-    b(.41,2.78,0,1.67,.09,1.08,color)
-    b(1.51,2.01,0,.13,.58,1.06,'#4ac4df',.18)
-    b(1.55,1.86,0,.35,.18,1.24,frame)
-    b(-.97,1.85,0,.39,.46,1.08,color)
-    b(-1.43,1.88,0,.07,.66,.07,frame)
+    cabin(.39,1.89,0,2.18,.79,1.21,frame)
+    cabin(.42,2.66,0,1.96,.12,1.29,shell)
+    cabin(.41,2.78,0,1.67,.09,1.08,color)
+    cabin(1.51,2.01,0,.13,.58,1.06,'#4ac4df',.18)
+    cabin(1.55,1.86,0,.35,.18,1.24,frame)
+    cabin(-.97,1.85,0,.39,.46,1.08,color)
+    cabin(-1.43,1.88,0,.07,.66,.07,frame)
     for (const k of [-1,1]) {
-      b(.4,2,k*.615,1.93,.53,.05,'#3194b1')
-      b(.39,2.41,k*.642,1.95,.12,.02,'#99f4fa')
-      b(.45,1.95,k*.66,.11,.64,.06,frame)
-      b(-1.86,1.36,k*.67,1.33,.21,.04,shell)
-      b(-2.45,1.25,k*.69,.18,.45,.05,shell)
-      b(-3.56,1.595,k*1.67,1.32,.2,.26,shell)
-      b(-3.73,2.02,k*.16,.38,.23,.03,shell)
-      for (let i=0;i<3;i++) b(2.07+i*.13,1.66,k*.67,.069,.22,.06,frame)
+      cabin(.4,2,k*.615,1.93,.53,.05,'#3194b1')
+      cabin(.39,2.41,k*.642,1.95,.12,.02,'#99f4fa')
+      cabin(.45,1.95,k*.66,.11,.64,.06,frame)
+      body(-1.86,1.36,k*.67,1.33,.21,.04,shell)
+      body(-2.45,1.25,k*.69,.18,.45,.05,shell)
+      tail(-3.56,1.595,k*1.67,1.32,.2,.26,shell)
+      tail(-3.73,2.02,k*.16,.38,.23,.03,shell)
+      for (let i=0;i<3;i++) body(2.07+i*.13,1.66,k*.67,.069,.22,.06,frame)
       // 翼面各部件都绕翼弦中心旋转。翼尖的两个色块也在真实翼展以内。
       const panel=(x:number,y:number,z:number,w:number,h:number,d:number,c:string)=>{
         const a = incidence * Math.PI/180
-        b(wingX+x*Math.cos(a)-y*Math.sin(a),axleY+x*Math.sin(a)+y*Math.cos(a)-h/2,k*z,w,h,d,c,a)
+        wing(wingX+x*Math.cos(a)-y*Math.sin(a),axleY+x*Math.sin(a)+y*Math.cos(a)-h/2,k*z,w,h,d,c,a)
       }
       const tip = span/2
       panel(0,0,tip/2,chord,.18,tip,color)
@@ -83,13 +90,13 @@ export function makePlane(area:number, color:string, incidence=0) {
       panel(0,0,tip-1.31,chord+.012,.26,.12,shell)
       panel(0,0,tip-.14,chord+.01,.26,.28,frame)
       panel(chord*.31,.14,tip-.10,.28,.1,.18,k>0?'#59f7a4':'#ff5646')
-      b(.89,.26,k*.88,.15,.73,.15,frame,0,-k*.24)
-      b(.88,0,k*1.01,.56,.56,.32,rubber)
-      b(.88,.14,k*1.18,.28,.28,.07,'#b5d3d8')
-      b(.88,.208,k*1.22,.14,.14,.04,frame)
+      gear(.89,.26,k*.88,.15,.73,.15,frame,0,-k*.24)
+      gear(.88,0,k*1.01,.56,.56,.32,rubber)
+      gear(.88,.14,k*1.18,.28,.28,.07,'#b5d3d8')
+      gear(.88,.208,k*1.22,.14,.14,.04,frame)
     }
-    b(-2.72,.16,0,.15,1.02,.17,frame)
-    b(-2.72,0,0,.37,.37,.24,rubber)
+    gear(-2.72,.16,0,.15,1.02,.17,frame)
+    gear(-2.72,0,0,.37,.37,.24,rubber)
   })
 }
 
@@ -216,18 +223,41 @@ export function makeIsland() {
     b(7,-1.4,24,5.26,.88,2.48,red);b(7,-.52,24,6.32,.4,3.03,white)
     b(6.68,-.12,24,2.7,1.13,2,glass);b(6.68,1.01,24,2.98,.22,2.28,white)
     b(7.6,1.23,24,.13,1.25,.13,dark)
-    // 扩建区：大陆边缘、岛屿之间的陆桥与学习工坊所在的南侧高地
-    // 北侧大陆（基地正后方）
-    for(let i=0;i<5;i++)b(0,-.30,-33.5-i*2.3,96,.44,2.32,['#8ccf57','#95d05a','#92cc51'][i%3])
-    for(let i=0;i<4;i++)b(0,-.30,-46-i*2.3,74-i*7,.44,2.32,['#95d05a','#8ccf57','#92cc51'][i%3])
-    // 东西两翼大陆
-    b(-52,-.30,-8,18,.44,34,'#92cc51');b(-52,-.30,-30,18,.44,10,'#8ccf57')
-    b(52,-.30,-8,18,.44,34,'#92cc51');b(52,-.30,-30,18,.44,10,'#8ccf57')
-    // 岛与岛之间的陆桥
-    b(-22,.005,-5,7,.03,4,'#bdc2b4');b(-30,.005,-5,10,.03,4,'#bdc2b4')
-    b(16,.005,-5,6,.03,4,'#bdc2b4');b(23,.005,-5,8,.03,4,'#bdc2b4')
+    // 把外海铺成有潮线、沙滩和松树的小岛，给航道留出空间。
+    for(const [x,z,r] of [[-43,-14,5],[38,-32,5],[51,8,4],[-49,12,4],[27,53,5],[-15,-49,4],[-6,59,3]]){
+      for(let j=-3;j<=3;j++){
+        const width=r*[.86,1.44,1.96,2.12,1.97,1.65,.92][j+3]
+        const here=z+j*r*.32
+        b(x,-1.65,here,width+4,.14,r*.33,'#62e3d6')
+        b(x,-1.51,here,width+1.7,.12,r*.33,'#b4fff0')
+        b(x,-1.4,here,width,1.04,r*.33,'#ffda8e')
+        b(x,-.36,here,width-.92,.42,r*.33,'#8bcc5a')
+      }
+      pine(b,x-r*.5,z,.9)
+      pine(b,x-r*.2,z-r*.4,1.2)
+      pine(b,x+r*.45,z+r*.3,.76)
+    }
+    // 西北侧航标灯塔
+    const lx=-41,lz=-14
+    b(lx,0,lz,3.6,.7,3.6,dark)
+    for(let j=0;j<4;j++)b(lx,.7+j*1.45,lz,2.8-j*.25,1.45,2.8-j*.25,j%2?red:white)
+    b(lx,6.5,lz,3,.35,3,dark)
+    b(lx,6.85,lz,1.8,1.3,1.8,'#ffe564')
+    b(lx,8.15,lz,2.6,.4,2.6,red)
+    b(lx,8.55,lz,1.6,.48,1.6,red)
+    b(lx,9.03,lz,.25,1.2,.25,dark)
     // 南侧学习工坊高地
-    b(0,-.30,30.5,15,.44,4,'#92cc51');b(0,-.30,32.5,11,.44,2,'#95d05a')
+    const shore=[9,14,16,16,15,12,8]
+    shore.forEach((w,i)=>{
+      const z=26+i*1.5
+      b(0,-1.67,z,w+4,.12,1.52,'#6ce4d9')
+      b(0,-1.55,z,w+2,.12,1.52,'#cbfff3')
+      b(0,-1.43,z,w+1,1.2,1.52,'#f6cc85')
+      b(0,-.23,z,w,.33,1.51,'#92cd50')
+    })
+    pine(b,6.15,29,.82)
+    pine(b,-6.5,30,.67)
+    pine(b,-5.6,32,1.02)
     // 岛外的礁石与浮标，让扩大的海面有参照物
     for(const [x,z,s] of [[-58,-24,1.4],[58,20,1.2],[-46,26,1],[48,-40,1.6],[-20,-58,1.2],[34,-56,.9],[60,-14,1.1]]){
       b(x,-1.45,z,3.2*s,1*s,2.6*s,'#7f9298')
