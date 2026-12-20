@@ -1,3 +1,4 @@
+import gull from '../ui/gull.svg'
 import { retry, signed, type Launch, type Scores } from './mission'
 import { goal } from './sim'
 import {record} from '../ui/microflight/journal'
@@ -163,15 +164,22 @@ const tip = (s: State, done: boolean, auto: boolean, first: number | null) => {
   if (s.y > 24) return '先让火箭下降。高度降到 24 m 附近时按住 W 或空格，低速辅助会自动收小推力。'
   return '按住反推减速。A、D 控制倾斜，S 切换微推。观察下降速度，争取低于 3 m/s。'
 }
-export function Recovery({ back, launch, scores, save }: {
+export function Recovery({ back, launch, scores, save, journey }: {
   back: () => void
+  journey?: {
+    entry: State
+    auto: boolean
+    record: (s: State, manual: boolean) => void
+    recap: React.ReactNode
+    review: () => void
+  }
   launch?: Launch
   scores: Scores
   save: React.Dispatch<React.SetStateAction<Scores>>
 }) {
-  const [state, draw] = useState(initial)
-  const [mode, setMode] = useState<Mode>('manual')
-  const [phase, setPhase] = useState<'ready' | 'running' | 'paused' | 'done'>('ready')
+  const [state, draw] = useState(() => journey?.entry ?? initial())
+  const [mode, setMode] = useState<Mode>(journey?.auto ? 'auto' : 'manual')
+  const [phase, setPhase] = useState<'ready' | 'running' | 'paused' | 'done'>(journey ? 'running' : 'ready')
   const touches = useRef(new Map<number, string>())
   function release(e: React.PointerEvent) {
     touches.current.delete(e.pointerId)
@@ -191,7 +199,7 @@ export function Recovery({ back, launch, scores, save }: {
     touches.current.clear()
     keys.current.clear()
     first.current = null
-    current.current = initial()
+    current.current = journey?.entry ?? initial()
     draw(current.current)
     setMode(next)
     setPhase('running')
@@ -199,6 +207,7 @@ export function Recovery({ back, launch, scores, save }: {
   }
   useEffect(() => {
     const el = sky.current!
+    if (journey) el.parentElement?.scrollIntoView({ block: 'start' })
     const wheel = (e: WheelEvent) => {
       e.preventDefault()
       setZoom((v) => Math.max(0.8, Math.min(1.16, v * Math.exp(-e.deltaY * 0.001))))
@@ -251,6 +260,7 @@ export function Recovery({ back, launch, scores, save }: {
           record('landing',label==='完美着陆'?2:label==='硬着陆'?1:0)
         }
         setPhase('done')
+        journey?.record(s, !auto)
         save((old) => ({ ...old, [mode]: s }))
         return
       }
@@ -270,7 +280,7 @@ export function Recovery({ back, launch, scores, save }: {
     <div className="layout return-game">
       <section className="viewer">
         <div className="return-sky" ref={sky}>
-          <Ocean state={state} zoom={zoom} />
+          <Ocean connected={!!journey} state={state} zoom={zoom} />
           <div className="return-hud">
             {[
               ['高度', state.y.toFixed(1) + ' m'],
@@ -308,6 +318,19 @@ export function Recovery({ back, launch, scores, save }: {
             </button>
           )}
         </div>
+        {running && !auto && <div className="space-stick">
+          <button aria-label="左右拖动控制倾角" onPointerDown={e=>{
+            e.currentTarget.setPointerCapture(e.pointerId)
+            touches.current.set(e.pointerId,'')
+          }} onPointerMove={e=>{
+            if(!e.currentTarget.hasPointerCapture(e.pointerId))return
+            const box=e.currentTarget.getBoundingClientRect()
+            const offset=(e.clientX-box.left)/box.width-0.5
+            touches.current.set(e.pointerId,Math.abs(offset)<0.08?'':offset<0?'KeyA':'KeyD')
+          }} onPointerCancel={release} onPointerUp={release} onLostPointerCapture={release}>
+            ← 左倾　{state.angle.toFixed(0)}°　右倾 →
+          </button>
+        </div>}
         <div className="pad-keys">
           {controls.map(([k, name]) => (
             <button
@@ -336,7 +359,7 @@ export function Recovery({ back, launch, scores, save }: {
           </button>
         </div>
         <p className="target">
-          独立 86 米末段 · 独立燃料 · 缩放重力与线性阻尼 · 对准甲板，控制下降速度。偏移 ≤ 8 m、下降 ≤ 3 m/s、横速 ≤ 2 m/s、倾角 ≤ 8° 可完美着陆。
+          {journey ? '一级接管 · 继承返回速度、偏移与余油' : '独立 86 米末段 · 独立燃料'} · 缩放重力与线性阻尼 · 对准甲板，控制下降速度。偏移 ≤ 8 m、下降 ≤ 3 m/s、横速 ≤ 2 m/s、倾角 ≤ 8° 可完美着陆。
         </p>
         <div className="fuel-line">
           <span>回收燃料　{Math.round(state.fuel)}%</span>
@@ -347,7 +370,8 @@ export function Recovery({ back, launch, scores, save }: {
         ) : (
           <>
             <div className="landing-advice">
-              <b>{done ? '着陆复盘' : auto ? '反馈控制' : '什么时候反推？'}</b>
+              <img src={gull} width="30" alt="小鸥" style={{verticalAlign:'middle',marginRight:8}}/>
+              <b>小鸥 · {done ? '着陆复盘' : auto ? '反馈控制' : '什么时候反推？'}</b>
               {done && <div className="limit-grid">
                 {landingMetrics(state).map(([name, value, ideal, hard, unit]) => (
                   <div key={name} className={value > ideal ? 'rk-no' : 'rk-ok'}>
@@ -358,18 +382,19 @@ export function Recovery({ back, launch, scores, save }: {
               </div>}
               <p>{tip(state, done, auto, first.current?.height??null)}</p>
             {done&&<Review data={{kind:'landing',auto,state,first:first.current}}/>}
-            {done&&<button className="return-link"  onClick={()=>{current.current=initial();draw(current.current);setMode('manual');setPhase('ready')}}>回看反推实验 →</button>}
+            {done&&!journey&&<button className="return-link" onClick={()=>{current.current=initial();draw(current.current);setMode('manual');setPhase('ready')}}>回看反推实验 →</button>}
             </div>
           </>
         )}
         <div className="mission-report">
             <strong>本轮任务报告</strong>
+            {journey && done && journey.recap}
             <table className="landing-scores">
-              <caption>{launch ? '发射 ' + Math.round(launch.peak) + ' m · ' + (launch.peak >= goal ? '达标' : '未达标') : '未进行发射'}</caption>
+              <caption>{journey ? '一级末段 · 同一返回条件' : launch ? '发射 ' + Math.round(launch.peak) + ' m · ' + (launch.peak >= goal ? '达标' : '未达标') : '未进行发射'}</caption>
               <thead>
                 <tr>
                   <th>同场对照</th>
-                  <th>耗油</th>
+                  <th>{journey?'末段耗油':'耗油'}</th>
                   <th>偏移</th>
                   <th>得分</th>
                 </tr>
@@ -380,7 +405,7 @@ export function Recovery({ back, launch, scores, save }: {
                   return (
                     <tr key={k}>
                       <th>{k === 'auto' ? '自动' : '手动'}</th>
-                      <td>{v ? Math.round(100 - v.fuel) + '%' : '—'}</td>
+                      <td>{v ? Math.round((journey?.entry.fuel ?? 100) - v.fuel) + '%' : '—'}</td>
                       <td>{v ? Math.abs(v.x).toFixed(1) + ' m' : '—'}</td>
                       <td>{v ? grade(v).score : '—'}</td>
                     </tr>
@@ -390,10 +415,11 @@ export function Recovery({ back, launch, scores, save }: {
             </table>
             {scores.manual && scores.auto && <b>手动 − 自动 {signed(grade(scores.manual).score - grade(scores.auto).score)} 分</b>}
         </div>
+        {done && journey && <button className="secondary" onClick={journey.review}>查看双轨回放</button>}
         {done && scores.manual && scores.auto ? (
           <Debrief human={scores.manual} controller={scores.auto} />
         ) : (
-          <small>独立末段训练 · 两种模式使用相同初始条件和独立回收燃料。高度显示按比例压缩。</small>
+          <small>{journey ? '从 86 m 检查点重试。耗油按末段容量折算。' : '独立末段训练 · 两种模式使用相同初始条件和独立回收燃料。高度显示按比例压缩。'}</small>
         )}
         <div className="buttons">
           <button className="secondary" onClick={() => start('auto')}>
