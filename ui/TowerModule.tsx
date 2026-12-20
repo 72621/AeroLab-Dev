@@ -1,3 +1,5 @@
+import {TowerFlight} from './gesture/TowerFlight'
+import {boardTime} from '../scene/towerTraffic'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { TowerDiagram } from './TowerDiagram'
 import { World } from '../scene/World'
@@ -87,6 +89,15 @@ export function TowerModule({onAsk, ...scene}: SceneProps & {onAsk: () => void})
   const log = useRef<HTMLDialogElement>(null)
   const playback = useRadioPlayback()
   const {step, sent, error} = radio
+  const [branch,setBranch]=useState<'choose'|'auto'|'deck'|'returned'>('choose')
+  const [demo,setDemo]=useState(false)
+  const [boarding,board]=useState(0)
+  const cleared=sent.length===3&&step===2&&branch==='choose'
+  useEffect(()=>{
+    if(!boarding)return
+    const timer=setTimeout(()=>{board(0);setBranch('deck')},boardTime)
+    return ()=>clearTimeout(timer)
+  },[boarding])
   const stage = sent.length
   const answered = stage > step
   const complete = stage === rounds.length
@@ -117,6 +128,7 @@ export function TowerModule({onAsk, ...scene}: SceneProps & {onAsk: () => void})
       if (playback.enabled) playback.play(clipId(next.step,'call',wind))
     }
     if (action.type === 'reset') {
+      setBranch('choose');board(0)
       setCloseUp(false)
       setReset(n => n + 1)
     }
@@ -124,19 +136,28 @@ export function TowerModule({onAsk, ...scene}: SceneProps & {onAsk: () => void})
     if (!next.error) requestAnimationFrame(()=>focus.current?.focus({preventScroll:true}))
   }
 
-  return <div className="atc">
+  if(demo)return <TowerFlight demo wind={wind} area={scene.design.area} exit={()=>setDemo(false)}/>
+  if(branch==='deck')return <TowerFlight wind={wind} area={scene.design.area} exit={airborne=>{
+    window.scrollTo(0,0)
+    if(airborne==='landed')act({type:'reset'})
+    else if(airborne){setBranch('returned');act({type:'next'})}
+    else setBranch('choose')
+  }}/>
+  return <div className={'atc'+(boarding?' boarding':'')}>
     <div className="layout">
       <section className="viewer" aria-label="晴空岛塔台控制室">
-        <World {...scene} resetView={reset} tower={{stage, started, closeUp}}/>
+        <World {...scene} resetView={reset} tower={{stage:cleared?2:stage, started:cleared?0:started, closeUp,boarding}}/>
         <div className="hud"><Icon name="radio"/>塔台<em/>118.70 MHz</div>
         <button className="atc-view" aria-pressed={closeUp} onClick={() => setCloseUp(v => !v)}>
           <Icon name="view"/>{closeUp ? '返回席位' : '跑道特写'}
         </button>
+        {boarding>0&&<div className="atc-transfer" role="status">晴空 217　·　正在进入驾驶舱</div>}
         <span className="gesture">拖动环视 · 滚轮缩放</span>
       </section>
-      <section className="panel" aria-label="塔台指挥演练">
+      <section className="panel" aria-label="塔台指挥演练" inert={!!boarding}>
         <div className="heading">
           <h1>塔台指挥</h1>
+          <button className="reset" onClick={()=>{playback.stop();setDemo(true)}}>▶ 45 秒演示</button>
           <button className="reset" onClick={() => act({type:'reset'})}><Icon name="reset"/>重置</button>
         </div>
         <ol className="atc-progress" aria-label="放行流程">
@@ -145,7 +166,7 @@ export function TowerModule({onAsk, ...scene}: SceneProps & {onAsk: () => void})
             <b>{i < stage ? <Icon name="check"/> : i + 1}</b>{item.title}
           </li>)}
         </ol>
-        <TowerDiagram step={step} stage={stage} wind={wind} started={started}/>
+        <TowerDiagram step={step} stage={cleared?2:stage} wind={wind} started={cleared?0:started}/>
         <div className="atc-call" aria-live="polite">
           <div><Pilot/><b>晴空 217</b><span>{answered ? '通话回顾' : '飞行员呼叫'}</span>
             <button aria-label="通话语音" aria-pressed={playback.enabled} title="开启后自动播放双方通话"
@@ -173,19 +194,24 @@ export function TowerModule({onAsk, ...scene}: SceneProps & {onAsk: () => void})
             {hint ? round.clue : error || '选一个动作，塔台会自动发出对应的指令。'}
           </div>
         </div>}
+        {cleared&&<button className="primary atc-board" onClick={()=>{
+          setCloseUp(false)
+          if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)setBranch('deck')
+          else board(performance.now())
+        }}>进入驾驶舱 · 亲自起飞 <Icon name="next"/></button>}
         <div className="buttons">
           <button className="atc-log" onClick={() => {playback.stop(); log.current?.showModal()}}><Icon name="log"/>通话记录</button>
           {answered ? <>
             <button className="atc-log" onClick={replay}><Icon name="replay"/>重播</button>
             {complete ? <button className="primary" onClick={() => scene.onNavigate('flight')}>去试飞<Icon name="next"/></button>
-              : <button className="primary" onClick={() => act({type:'next'})}>下一步<Icon name="next"/></button>}
+              : cleared ? <button className="primary" onClick={()=>{setBranch("auto");setStarted(performance.now())}}>观察自动起飞</button> : <button className="primary" onClick={() => act({type:'next'})}>下一步<Icon name="next"/></button>}
           </> : <button className="atc-help" aria-expanded={hint} onClick={() => setHint(!hint)}>
             <Gull pose={error?'think':'teach'}/>{hint?'收起提示':'小鸥提示'}
           </button>}
         </div>
       </section>
     </div>
-    <section className="mentor">
+    <section className="mentor" inert={!!boarding}>
       <Gull pose={complete ? 'cheer' : error ? 'think' : 'tower'}/>
       <div className="message"><h2>小鸥 · 塔台教练</h2>
         <p>{complete ? '四步全部完成！点开通话记录可以回顾每一步的原理。也可以去试飞，看看你的飞机能否在跑道尽头前飞起来。'

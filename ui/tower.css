@@ -109,3 +109,9 @@
   .atc .buttons { gap: 6px }
   .atc .buttons .icon { width: 16px }
 }
+
+.atc .atc-board {width:100%;margin:8px 0}
+.atc.boarding .viewer {pointer-events:none}
+.atc.boarding .panel,.atc.boarding .mentor {opacity:.6}
+.atc .atc-transfer {position:absolute;inset:0;z-index:8;display:grid;align-content:end;text-align:center;padding-bottom:12%;color:white;font-weight:800;background:linear-gradient(transparent 60%,#102d46);animation:atc-board 4.2s both}
+@keyframes atc-board {0%,88%{background-color:transparent}100%{background-color:#102d46}}
