@@ -4,7 +4,9 @@ import { Canvas, useFrame } from '@react-three/fiber'
 import * as T from 'three'
 import type { Mode, SceneProps } from '../shared/types'
 import { criticalAngle } from '../physics/flight'
-import { Airstrip, Island, pins, TowerScene, WindTunnel, Workshop } from './Models'
+import { Airstrip, Island, pins, WindTunnel, Workshop } from './Models'
+import { TowerScene } from './TowerScene'
+import type { TowerView } from './towerTraffic'
 import { Academy } from './Academy'
 import { exhibits, MAP, spawn } from './academyKit'
 import type { ExhibitId } from './academyKit'
@@ -20,7 +22,7 @@ const home:Record<Mode,View>={
   flight:{yaw:.32,pitch:.32,zoom:1},
   // 学习工坊第一人称：yaw=0 正对黑板，pitch 为视线高度偏置。
   academy:{yaw:0,pitch:.02,zoom:1},
-  tower:{yaw:0,pitch:.12,zoom:1},
+  tower:{yaw:0,pitch:-.195,zoom:1},
   recovery:{yaw:0,pitch:0,zoom:1},
   rocket:{yaw:0,pitch:0,zoom:1}
 }
@@ -34,22 +36,20 @@ const pinAnchors=[
 type RigProps = {
   mode:Mode
   rig:MutableRefObject<View>
-  towerPlayer:MutableRefObject<TowerPlayer>
+  closeUp?:boolean
   labels:MutableRefObject<(HTMLElement|null)[]>
   planes:Pose[]
   live?:boolean
 }
-type TowerPlayer = View & { x:number; y:number; z:number }
-const towerStart:TowerPlayer={x:0,y:2.35,z:4.5,yaw:0,pitch:.12,zoom:1}
-function Rig({mode,rig,towerPlayer,labels,planes,live}:RigProps){
+function Rig({mode,rig,closeUp,labels,planes,live}:RigProps){
   const target=useMemo(()=>new T.Vector3(),[])
   const pt=useMemo(()=>new T.Vector3(),[])
   const light=useRef<T.DirectionalLight>(null)
   const focus=useMemo(()=>new T.Object3D(),[])
-  const radius=mode==='base'?70:mode==='workshop'?16:mode==='academy'?22:mode==='tower'?18:39
+  const radius=mode==='base'?70:mode==='workshop'?16:mode==='academy'?22:39
   useFrame(({size,camera})=>{
     const {width:w,height:h}=size
-    const view=mode==='flight'?flightView(planes,rig.current):mode==='tower'?towerPlayer.current:rig.current
+    const view=mode==='flight'?flightView(planes,rig.current):rig.current
     const {yaw,pitch,zoom}=view
     target.set(0,2,0)
     let scale=Math.min(w/76,h/45)*zoom
@@ -61,10 +61,6 @@ function Rig({mode,rig,towerPlayer,labels,planes,live}:RigProps){
     if(mode==='tunnel'){
       target.set(0,0,0)
       scale=Math.min(w/18,h/10.4)*zoom
-    }
-    if(mode==='tower'){
-      target.set(0,3,-1.5)
-      scale=Math.min(w/32,h/18)*zoom
     }
     if(mode==='flight'){
       const frame=flightFrame(planes,view,w,h)
@@ -80,15 +76,16 @@ function Rig({mode,rig,towerPlayer,labels,planes,live}:RigProps){
       return
     }
     if(mode==='tower'){
-      // 控制室固定站位的第一人称机位，拖动鼠标改变视线。
-      const player=towerPlayer.current
-      const eye=new T.Vector3(player.x,player.y,player.z)
-      const look=new T.Vector3(Math.sin(player.yaw),Math.sin(player.pitch-.22),-Math.cos(player.yaw)).normalize()
-      camera.position.copy(eye)
-      camera.lookAt(eye.clone().add(look.multiplyScalar(24)))
+      // 固定席位的第一人称镜头。窄屏适度扩大垂直视场，让两侧席位保持在画面内。
+      camera.position.set(0,2.36,closeUp?-1:3.2)
+      camera.rotation.set(pitch+(closeUp ? .04 : 0),-yaw,0,'YXZ')
       const perspective=camera as T.PerspectiveCamera
-      perspective.fov=T.MathUtils.clamp(68/player.zoom,44,76)
-      perspective.updateProjectionMatrix()
+      const baseFov=T.MathUtils.clamp(60*Math.max(1,1.4*h/w),60,78)
+      const fov=T.MathUtils.clamp(baseFov/(zoom*(closeUp?1.68:1)),25,88)
+      if(perspective.fov!==fov){
+        perspective.fov=fov
+        perspective.updateProjectionMatrix()
+      }
       camera.updateMatrixWorld()
       return
     }
@@ -126,6 +123,7 @@ function Rig({mode,rig,towerPlayer,labels,planes,live}:RigProps){
       el.textContent=plane.sample.height.toFixed(1)+' m'
     })
   },-1)
+  if(mode==='tower')return null
   return <>
     <ambientLight intensity={.59} color="#fff1db"/>
     <hemisphereLight args={['#edfaff','#a4c9ff',1.12]}/>
@@ -146,11 +144,11 @@ function TunnelLegend({alpha}:{alpha:number}){
   </div>
 }
 
-export function World(props:SceneProps & {onLesson?:(id:ExhibitId)=>void;live?:{current:Pose|null}}) {
+export function World(props:SceneProps & {tower?:TowerView;onLesson?:(id:ExhibitId)=>void;live?:{current:Pose|null}}) {
   const {mode,resetView,onNavigate,design,primary,comparison,time,live}=props
   const el=useRef<HTMLDivElement>(null)
   const rig=useRef<View>({...home[mode]})
-  const towerPlayer=useRef<TowerPlayer>({...towerStart})
+  const marker=useRef<HTMLSpanElement>(null)
   const labels=useRef<(HTMLElement|null)[]>([])
   const fingers=useRef(new Map<number,{x:number;y:number}>())
   const [supported]=useState(()=>!!document.createElement('canvas').getContext('webgl2'))
@@ -163,17 +161,16 @@ export function World(props:SceneProps & {onLesson?:(id:ExhibitId)=>void;live?:{
       :[poseAt(primary,time,0)]
   },[mode,primary,comparison,time,live,live?.current])
   function reset(){
-    if(mode==='tower')towerPlayer.current={...towerStart}
-    else rig.current={...home[mode]}
+    rig.current={...home[mode]}
   }
   function zoom(factor:number){
-    const v=mode==='tower'?towerPlayer.current:rig.current
+    const v=rig.current
     v.zoom=T.MathUtils.clamp(v.zoom*factor,.73,2.4)
   }
   useLayoutEffect(()=>{
     reset()
     fingers.current.clear()
-  },[mode,resetView])
+  },[mode,resetView,props.tower?.closeUp])
   useLayoutEffect(()=>{
     const container=el.current!
     const wheel=(e:WheelEvent)=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.001))}
@@ -189,9 +186,10 @@ export function World(props:SceneProps & {onLesson?:(id:ExhibitId)=>void;live?:{
       const before=Math.hypot(other.x-prev.x,other.y-prev.y)
       if(before>4)zoom(Math.hypot(other.x-x,other.y-y)/before)
     }else{
-      const v=mode==='tower'?towerPlayer.current:rig.current
+      const v=rig.current
       v.yaw-=(x-prev.x)*.008
-      v.pitch=T.MathUtils.clamp(v.pitch+(y-prev.y)*.006,.065,1.51)
+      const nextPitch=v.pitch+(y-prev.y)*.006
+      v.pitch=mode==='tower'?T.MathUtils.clamp(nextPitch,-1.28,1.28):T.MathUtils.clamp(nextPitch,.065,1.51)
     }
     fingers.current.set(e.pointerId,{x,y})
   }
@@ -204,23 +202,24 @@ export function World(props:SceneProps & {onLesson?:(id:ExhibitId)=>void;live?:{
       if(e.target instanceof HTMLCanvasElement)e.target.setPointerCapture(e.pointerId)
     }} onPointerMove={mode==='academy'?undefined:move} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}>
       <Canvas key={mode==='academy'?'academy':mode==='tower'?'tower':'world'} orthographic={mode!=='academy'&&mode!=='tower'}
-        shadows={live?.current?false:'basic'}
+        shadows={live?.current||mode==='tower'?false:'basic'}
         camera={mode==='academy'
           ?{fov:65,near:.05,far:80,position:[spawn.x,MAP.eye,spawn.z]}
           :mode==='tower'
-            ?{fov:68,near:.05,far:120,position:[0,2.35,4.5]}
+            ?{fov:60,near:.04,far:490,position:[0,2.36,3.2]}
           :{near:.1,far:480,position:[35,65,100]}} dpr={1}
-        gl={{antialias:mode==='academy'&&!live?.current,alpha:true,powerPreference:'high-performance'}}>
+        gl={{antialias:(mode==='academy'||mode==='tower')&&!live?.current,alpha:true,powerPreference:'high-performance'}}>
         {mode==='academy'
           ?<Academy {...props} onHit={setHit} onLesson={props.onLesson}/>
-          :<Rig key={mode} mode={mode} planes={planes} rig={rig} towerPlayer={towerPlayer} labels={labels} live={!!live?.current}/>}
+          :<Rig key={mode} mode={mode} planes={planes} rig={rig} closeUp={props.tower?.closeUp} labels={labels} live={!!live?.current}/>}
         {mode==='base'&&<Island {...props}/>}
         {mode==='workshop'&&<Workshop {...props}/>}
         {mode==='tunnel'&&<WindTunnel {...props}/>}
-        {mode==='tower'&&<TowerScene/>}
+        {mode==='tower'&&props.tower&&<TowerScene view={props.tower} marker={marker} area={design.area}/>}
         {mode==='flight'&&<Airstrip obstacle={props.mission.obstacle} planes={planes}/>}
       </Canvas>
-    </div>:<div className="unsupported">当前浏览器未启用 WebGL 2。仍可用参数面板和数据曲线完成实验。</div>}
+    </div>:<div className="unsupported">当前浏览器未启用 WebGL 2。{mode==='tower'?'仍可用右侧面板演练塔台通话。':'仍可用参数面板和数据曲线完成实验。'}</div>}
+    {mode==='tower' && supported && <span className="atc-marker" ref={marker}>晴空 217</span>}
     {mode==='base' && supported && pins.map((p,i)=>
       <button className={'pin pin'+i} key={p.mode} ref={v=>{labels.current[i]=v}}
         onClick={()=>onNavigate(p.mode)}><span/>{p.name}</button>)}

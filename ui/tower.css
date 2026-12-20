@@ -1,0 +1,87 @@
+.atc .layout { grid-template-columns: minmax(0,1fr) clamp(354px,31%,404px) }
+.atc .panel { gap: 15px; min-width: 0 }
+.atc .viewer { min-height: clamp(510px,65vh,650px) }
+.world.tower { background: linear-gradient(#2ea5ea, #8de0f7 20%, #dcf7fa 36%) }
+.atc .hud .icon { color: var(--sun); width: 17px }
+.atc-view {
+  position: absolute; right: 16px; top: 16px; border-radius: 7px; padding: 7px 11px;
+  background: #fffcf3f5; box-shadow: 0 2px #102d497d; font-size: 13px; gap: 6px;
+}
+.atc-view .icon { width: 16px }
+.atc-marker {
+  position: absolute; top: 0; left: 0; pointer-events: none; visibility: hidden; white-space: nowrap;
+  color: white; background: #122e46ed; padding: 3px 8px; font-size: 12px; font-weight: 750;
+  border-radius: 5px; box-shadow: 0 2px #16283c38; translate: -50% -100%;
+}
+.atc-marker::before { content: ''; display: inline-block; width: 7px; height: 7px; background: #ff8c37; margin: 0 6px 1px 0 }
+.atc-marker::after { content: ''; position: absolute; top: 100%; left: calc(50% - 4px); border: 4px solid transparent; border-top-color: #122e46ed }
+.atc-progress {
+  list-style: none; display: flex; justify-content: space-between; align-items: center;
+  margin: 0; padding: 0; font-size: 13px; color: var(--muted); font-weight: 650;
+}
+.atc-progress li { display: flex; align-items: center; gap: 5px }
+.atc-progress li+li { flex: 1 }
+.atc-progress li+li::before { content: ''; flex: 1; margin-left: 5px; height: 2px; background: var(--edge) }
+.atc-progress b { display: grid; place-items: center; background: #e9eeec; border-radius: 50%; width: 22px; height: 22px; font-size: 12px }
+.atc-progress .icon { width: 16px; stroke-width: 3 }
+.atc-progress [aria-current] { color: var(--ink) }
+.atc-progress [aria-current] b { background: var(--sun); border: 1.5px solid var(--ink) }
+.atc-progress .done b { background: #167860; color: white }
+.atc-strip { display: flex; justify-content: space-between; padding: 10px 0; border-block: 1px dashed #bbced4 }
+.atc-strip small, .atc-strip strong { display: block }
+.atc-strip small, .atc-call span, .atc-call small { font-size: 12px; color: var(--muted) }
+.atc-strip strong { font-size: 15px }
+.atc-call { border-radius: 9px; background: #e8f5f8; padding: 9px 13px 13px }
+.atc-call>div, .atc-answer h2 { display: flex; gap: 8px; align-items: center }
+.atc-pilot, .atc-call .pixel-gull { width: 32px; height: 32px; flex: none }
+.atc-call p { margin-top: 6px; line-height: 1.6; min-height: 3.2em; text-wrap: pretty }
+.atc-call button, .atc-history p button { margin-left: auto; min-width: 30px; height: 30px; color: var(--sea); border-radius: 6px; background: #ffffffbc }
+.atc-call button { padding-inline: 7px; gap: 4px; font-size: 12px }
+.atc-call button[aria-pressed=true] { background: var(--sea); color: white }
+.atc-call button .icon { width: 16px }
+.atc-choices { padding: 0; margin: 0; border: none; min-width: 0 }
+.atc-choices legend { padding: 0; font-weight: 750; margin-bottom: 2px; font-size: 16px }
+.atc-choices label {
+  display: flex; align-items: center; gap: 9px; min-height: 40px; margin-top: 7px;
+  padding: 7px 10px; font-size: 14px; border: 1.5px solid #c7d6d9; border-radius: 7px; cursor: pointer;
+}
+.atc-choices label:hover { background: #f0f7f5; border-color: #85b7c7 }
+.atc-choices label:has(:checked) { background: #e6f5f9; border-color: var(--sea); box-shadow: inset 0 0 0 1px var(--sea) }
+.atc-choices input { margin: 0; width: 16px; height: 16px; flex: none; cursor: pointer }
+.atc .buttons { padding-top: 1px }
+.atc .buttons button { padding-inline: 11px; min-height: 46px; gap: 7px }
+.atc .primary:disabled { opacity: 1; background: #ffe292; box-shadow: inset 0 3px #fff2be,0 2px var(--ink); color: #6d571e }
+.atc-error { background: #fff1e7; color: #9a3a13 }
+.atc-answer { min-height: 168px; line-height: 1.65; font-size: 14px }
+.atc-answer h2 { color: #13724b; margin-bottom: 10px }
+.atc-answer p:last-child { margin-top: 9px; color: var(--muted) }
+.atc-history { max-height: 80dvh }
+.atc-history h3 { margin-top: 18px; padding-bottom: 4px; border-bottom: 1px dashed var(--edge); font-size: 15px }
+.atc-history p { display: flex; gap: 10px; align-items: baseline; font-size: 14px; margin: 8px 0 }
+.atc-history b { min-width: 44px; color: #aa4d15 }
+.atc-history p:nth-of-type(2) b { color: var(--sea) }
+.atc-history p button { align-self: center; background: #eef6f7 }
+@media(min-width:946px) and (max-width:1120px) {
+  .atc .viewer { min-height: 510px }
+}
+@media(max-width:945px) {
+  .atc .viewer { min-height: 0; height: clamp(258px,64vw,475px) }
+  .atc .panel { gap: 12px }
+  .atc-answer { min-height: 0 }
+}
+@media(max-width:740px) {
+  .atc-marker { font-size: 10px; padding: 2px 5px }
+  .atc-view { top: 9px; right: 8px; font-size: 11px; padding: 5px 7px }
+  .atc .camera-tools button { min-height: 28px; min-width: 30px; font-size: 17px }
+  .atc .gesture { font-size: 10px; padding: 3px 5px }
+}
+@media(max-width:500px) {
+  .atc-marker { translate: -80% -100% }
+  .atc-marker::after { left: calc(80% - 4px) }
+}
+@media(max-width:365px) {
+  .atc-call>div { gap: 5px }
+  .atc .atc-progress { font-size: 12px }
+  .atc .buttons button { font-size: 13px; padding-inline: 7px }
+  .atc-strip strong { font-size: 13px }
+}

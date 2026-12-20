@@ -159,7 +159,7 @@ function App(){
   const final=time>=duration
   const inFlight=mode==='flight'
   const modeName=mode==='recovery'?'海上回收':pages[mode]
-  const heading=manual?'手动试飞':(mode==='base'?mission.name:mode==='workshop'?'定制你的飞机':mode==='tunnel'?'气流与迎角':mode==='tower'?'塔台与空地通信':comparison?'双机对照':'试飞记录')
+  const heading=manual?'手动试飞':(mode==='base'?mission.name:mode==='workshop'?'定制你的飞机':mode==='tunnel'?'气流与迎角':comparison?'双机对照':'试飞记录')
   const failure=diagnose(primary,mission)
   useEffect(()=>{
     if(location.protocol!=='file:'&&!location.hostname.endsWith('.github.io'))fetch('/api/mentor').then(r=>r.json()).then(v=>setEnabled(!!v.enabled)).catch(()=>{})
@@ -246,7 +246,7 @@ function App(){
     '8 m/s 逆风把空速抬高了，但失速看的是迎角——先降到 14° 以下，别被地速骗了。',
     '6 米障碍加 185 kW 功率上限，单改一个参数大概率不够，试着同时调面积、迎角和功率。'
   ]
-  const coachText=manual?'手动试飞中：迎角由你控制。拉杆增升，但要守住 14° 失速线；离地后别让爬升过猛，注意末端标杆。':mode==='base'?(coachBase[task-1]??'先读任务目标，风洞和试飞都能验证你的设计。'):mode==='tunnel'?(calibrated.stalled?'气流开始分离。注意迎角增大时，升力系数反而下降了。':'保持机翼面积和迎角不变，把风速加倍。观察升力会变成原来的几倍。'):mode==='tower'?'塔台通过无线电发布滑行、起飞和离场许可。飞行员复诵关键限制，塔台持续监视跑道与间隔。':
+  const coachText=manual?'手动试飞中：迎角由你控制。拉杆增升，但要守住 14° 失速线；离地后别让爬升过猛，注意末端标杆。':mode==='base'?(coachBase[task-1]??'先读任务目标，风洞和试飞都能验证你的设计。'):mode==='tunnel'?(calibrated.stalled?'气流开始分离。注意迎角增大时，升力系数反而下降了。':'保持机翼面积和迎角不变，把风速加倍。观察升力会变成原来的几倍。'):
     inFlight&&comparison?'蓝机改动为'+changes(design,comparison.design)+'。两架飞机使用相同载荷和风速。':failure
   return <>
     <header><div className="wrap top">
@@ -264,14 +264,15 @@ function App(){
           setWind(speed)
           navigate('tunnel')
           window.scrollTo(0,0)
-        }}/>:<>
+        }}/>:mode==='tower'?<TowerModule key={home} {...{mode,mission,design,windSpeed:wind,primary,time,resetView:home,onNavigate:navigate}}
+          onAsk={()=>setDialog('mentor')}/>:<>
       <div className="layout">
         <section className="viewer" aria-label="三维航空实验区">
           {manual?<ManualFlight mission={mission} design={design} wind={wind} key={task}/>:
             <World {...{mode,mission,design,windSpeed:wind,primary,comparison,time,resetView:home,onNavigate:navigate}}/>}
           <div className="hud"><i/>{manual?'手动试飞':mode==='base'?'晴空岛':modeName}<em/>{
             manual?'W/↑ 拉杆 · S/↓ 推杆 · R 重置':inFlight?(currentB?'地速 橙机 '+current.speed.toFixed(1)+' · 蓝机 '+currentB.speed.toFixed(1)+' m/s':'地速 '+current.speed.toFixed(1)+' m/s'):mode==='tunnel'?'风速 '+wind+' m/s':
-            mode==='workshop'?'机翼 '+design.area+' m²':mode==='tower'?'控制室 · 3席值班':mission.headwind?'逆风 '+mission.headwind+' m/s':'无风'
+            mode==='workshop'?'机翼 '+design.area+' m²':mission.headwind?'逆风 '+mission.headwind+' m/s':'无风'
           }</div>
           {inFlight&&!manual&&<div className="hud legend"><span><i className="dot"/>橙机·原始</span>{comparison&&<span><i className="dot blue"/>蓝机·对照</span>}</div>}
           {!manual&&<span className="gesture">{mode==='tunnel'?'气流为教学示意':inFlight?'同一时钟 · 2 倍速':'拖动旋转 · 滚轮缩放'}</span>}
@@ -283,13 +284,13 @@ function App(){
           </div>}
         </section>
         <section className="panel">
-          {mode!=='tower'&&<div className="missions" role="group" aria-label="切换任务">{missions.map(m=>
+          <div className="missions" role="group" aria-label="切换任务">{missions.map(m=>
             <button key={m.id} onClick={()=>select(m.id)} aria-pressed={m.id===task}>任务 0{m.id}</button>
-          )}</div>}
+          )}</div>
           <div className="heading"><h1>{heading}</h1>
             {(mode==='workshop'||mode==='tunnel')&&<button className="reset" onClick={()=>{resetAnswer();setDesign(mission.initial);setWind(30)}}><Icon k="reset"/>重置</button>}
           </div>
-          <p className="target">{manual?'手动控制迎角试飞你的当前设计，必须在 200 米内完成离地。':mode==='tunnel'?'观察迎角改变时的升力与气流分离。':mode==='tower'?'在塔台席位完成一次标准空地通话，理解许可、复诵和持续监视。':mission.target}</p>
+          <p className="target">{manual?'手动控制迎角试飞你的当前设计，必须在 200 米内完成离地。':mode==='tunnel'?'观察迎角改变时的升力与气流分离。':mission.target}</p>
           {mode==='base'&&<>
             <div className="runway-icon" aria-hidden="true"><div/><Icon k="flight"/><div/></div>
             <div className="grid">
@@ -321,7 +322,6 @@ function App(){
             <p className={calibrated.stalled?'warn tip':'good tip'}>{calibrated.stalled?'失速区':'附着流区'} · 本机型临界迎角 {criticalAngle}°</p>
             <button className="primary" onClick={()=>launch()}>用当前迎角试飞<Icon k="flight"/></button>
           </>}
-          {mode==='tower'&&<TowerModule mission={mission} flight={primary} current={current} onNavigate={page=>navigate(page)}/>}
           {manual&&<>
             <div className="grid">
               <Readout label="飞机总质量" value={totalMass(design,mission)+' kg'}/>
@@ -352,7 +352,7 @@ function App(){
         </section>
       </div>
       <section className="mentor">
-        <Gull pose={manual?'fly':mode==='tower'?'tower':mode==='workshop'?'plan':mode==='tunnel'?'point':
+        <Gull pose={manual?'fly':mode==='workshop'?'plan':mode==='tunnel'?'point':
           inFlight?(final?(primary.passed?'cheer':'think'):'fly'):'wave'}/>
         <div className="message"><h2>小鸥 · 工程导师 <small>{enabled?'模型已配置':'本地计算'}</small></h2><p>{coachText}</p></div>
         <div className="mentor-actions">
