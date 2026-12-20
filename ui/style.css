@@ -311,6 +311,3 @@ form input { min-width: 0; flex: 1; border-radius: 8px; padding: 11px; border: 1
 .gull-chatbox-input input{flex:1;font:inherit;font-size:13px;border:1px solid #9db9c4;border-radius:8px;padding:7px 9px;background:#fff}
 .gull-chatbox-input button{font:inherit;font-size:13px;padding:6px 12px;border-radius:8px;border:0;background:#143245;color:#fff8e3;cursor:pointer}
 .gull-chatbox-input button:disabled{opacity:.5;cursor:default}
-/* 小鸥自由对话悬浮球（全页面可用） */
-.gull-chat-fab{position:fixed;right:16px;bottom:16px;width:48px;height:48px;border-radius:50%;border:2px solid #143245;background:#fff9ea;font-size:21px;line-height:1;cursor:pointer;box-shadow:2px 4px 0 rgba(20,50,69,.25);z-index:61}
-.gull-chat-fab:hover{background:#ffe9c4}

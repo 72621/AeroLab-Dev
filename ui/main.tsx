@@ -291,17 +291,11 @@ function App(){
       <span className="location">{modeName}</span>
       <button className="archive" onClick={()=>setDialog('archive')}><Icon k="archive"/>飞行档案{archive.length>0&&<b>{archive.length}</b>}</button>
       <div className="companion">
-        <button className="pet" aria-label="小鸥 · 问导师" aria-expanded={tips} onClick={()=>setTips(!tips)}>
+        <button className="pet" aria-label="小鸥 · 自由对话" aria-expanded={gullChat} onClick={()=>setGullChat(v=>!v)}>
           <Gull pose={mode==='academy'?'teach':mode==='rocket'||mode==='recovery'?'space':mode==='tower'?'tower':mode==='workshop'?'plan':mode==='tunnel'?'point':
             inFlight?(final?(primary.passed?'cheer':'think'):'fly'):'wave'}/>
-          <span>问导师</span>
+          <span>自由对话</span>
         </button>
-        {tips&&<aside className="gull-note">
-          <div className="heading"><strong>小鸥 · {modeName}</strong><button aria-label="收起提示" onClick={()=>setTips(false)}>×</button></div>
-          <p>{coachText}</p>
-          <button className="primary" onClick={()=>{setTips(false);setDialog('mentor')}}>问导师 →</button>
-          {((mode==='workshop'&&!assembling)||mode==='tunnel')&&<button className="secondary" onClick={()=>launch(plan.design)}>双机对照</button>}
-        </aside>}
       </div>
     </div></header>}
     <main className={mode==='base'?'ocean':'wrap'}>
@@ -317,7 +311,7 @@ function App(){
           <World {...{mode,mission,design,windSpeed:wind,primary,time,resetView:home,onNavigate:navigate}}/>
           {!tour&&<MapDrawer mode={mode} go={navigate}/>}
           {!tour&&<MapGull count={archive.length} hint={coachText} labels={labels} toggleLabels={()=>setLabels(v=>!v)}
-            archive={()=>setDialog('archive')} mentor={()=>setDialog('mentor')}
+            archive={()=>setDialog('archive')} mentor={()=>setDialog('mentor')} chat={()=>setGullChat(true)}
             reset={()=>{setHome(v=>v+1);setLabels(true)}}
             tour={()=>{setHome(v=>v+1);setLabels(true);setTour(true)}}/>}
         </section>:mode==='workshop'&&assembling?
@@ -390,7 +384,6 @@ function App(){
       {inFlight&&<Chart a={primary} b={comparison} time={time}/>}
       {mode!=='base'&&<footer><span>AEROLAB　/　云端造物局</span>{location.protocol!=='file:'&&<button className="share-module" onClick={shareModule}>{copied?'✓ 链接已复制':'复制当前模块链接'}</button>}<span>教学仿真 · 示例机型与模拟数据</span></footer>}
     </main>
-    {!gullChat&&<button className="gull-chat-fab" aria-label="小鸥 · 自由对话" onClick={()=>setGullChat(true)}>💬</button>}
     {gullChat&&<GullChat modeName={modeName} hint={coachText} onClose={()=>setGullChat(false)} onMentor={()=>{setGullChat(false);setDialog('mentor')}}/>}
     {tour&&<Guide close={finishGuide}/>}
     <dialog ref={modal} onCancel={()=>setDialog(null)} onClick={e=>{if(e.target===modal.current)setDialog(null)}}>

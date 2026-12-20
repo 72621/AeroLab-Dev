@@ -6,6 +6,7 @@ import { firstVisit, rememberVisit } from './tour'
 
 type Props={
   mentor:()=>void
+  chat:()=>void
   archive:()=>void
   tour:()=>void
   reset:()=>void
@@ -24,7 +25,7 @@ const moods:Pose[]=['rest','wave','rest','think','rest','fly','rest','plan']
 type Point={x:number;y:number}
 const reactions:Record<string,Pose>={workshop:'plan',tunnel:'point',flight:'fly',tower:'tower',rocket:'space',recovery:'space',academy:'teach'}
 const greeting='我是小鸥，点我一起探索晴空岛！'
-export function MapGull({mentor,archive,tour,reset,labels,toggleLabels,count,hint}:Props){
+export function MapGull({mentor,chat,archive,tour,reset,labels,toggleLabels,count,hint}:Props){
   const root=useRef<HTMLDivElement>(null)
   const bird=useRef<HTMLButtonElement>(null)
   const menu=useRef<HTMLDivElement>(null)
@@ -182,6 +183,7 @@ const reboundRef=useRef<number>(0)
         <p aria-live="polite">{happy?'啾！下次起飞，我来给你领航！':fact<0?hint:facts[fact]}</p>
         <div className="bird-options">
           <button onClick={()=>action(tour)}>带我逛逛</button>
+          <button onClick={()=>action(chat)}>自由对话</button>
           <button onClick={()=>action(mentor)}>问导师</button>
           <button onClick={()=>{pet(0);setFact((fact+1)%facts.length)}}>讲个冷知识</button>
           <button onClick={()=>pet(n=>n+1)}>摸摸头 ♡</button>
