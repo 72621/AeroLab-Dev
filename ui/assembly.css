@@ -1,0 +1,127 @@
+.assembly {display:grid;grid-template-columns:minmax(0,1fr) clamp(335px,30%,410px);gap:18px}
+.blueprint,.parts-bin {
+  border:2px solid var(--ink);border-radius:15px;overflow:hidden;box-shadow:0 4px var(--ink)
+}
+.blueprint {
+  position:relative;display:flex;flex-direction:column;min-height:clamp(550px,74dvh,800px);
+  color:#edfaff;background-color:#0d4165;
+  background-image:linear-gradient(#89dbf51a 1px,transparent 1px),linear-gradient(90deg,#89dbf51a 1px,transparent 1px),
+  linear-gradient(#89dbf509 1px,transparent 1px),linear-gradient(90deg,#89dbf509 1px,transparent 1px),
+  radial-gradient(ellipse at 50% 40%,#1f7791,#103c61 75%);
+  background-size:100px 100px,100px 100px,20px 20px,20px 20px,100% 100%;
+  background-position:center;
+}
+.plan-caption,.plan-caption strong,.build-meter,.plan-actions,.jig-tools,.part-brief,.assembly-next {display:flex;align-items:center}
+.plan-caption {gap:14px;padding:17px 20px 0;min-height:41px}
+.plan-caption strong {gap:10px;font-size:19px;letter-spacing:.06em}
+.plan-caption strong i {width:10px;height:10px;background:#ffce52;box-shadow:0 0 0 3px #ffc85731}
+.plan-caption output {font:800 15px monospace}
+.build-meter {gap:4px;margin-left:auto}
+.build-meter i {width:23px;height:10px;background:#082f4b;box-shadow:inset 0 0 0 1px #90d4e65e;border-radius:2px}
+.build-meter .filled {background:#ffcd53}
+.jig {flex:1;position:relative;touch-action:none;cursor:grab;min-height:300px;user-select:none}
+.jig:active {cursor:grabbing}
+.jig>div:first-child {position:absolute!important;inset:0}
+.jig-tools,.plan-actions {gap:8px;font-size:13px}
+.jig-tools {align-self:flex-end;margin:0 16px 15px 0}
+.jig-tools span {opacity:.8;margin-right:4px}
+.plan-actions {margin:-47px auto 15px 16px;z-index:1}
+.jig-tools button,.plan-actions button {border:1px solid #70b5cd80;border-radius:7px;background:#072d49a8;height:32px;padding:0 12px}
+.jig-tools button:hover,.plan-actions button:enabled:hover {background:#24678a}
+.part-brief {gap:17px;min-height:118px;background:#0b2e49ed;border-top:1px solid #70b5cd80;padding:15px 22px}
+.part-brief .pixel-gull {width:74px}
+.part-brief h2 {color:#ffda78;font-size:18px;line-height:1.45}
+.part-brief h2 span {font-size:14px;color:#95e9f7;margin-left:10px;padding-left:10px;border-left:1px solid #80afbd}
+.part-brief p {color:#ecf9ff;font-size:15px;line-height:1.7;margin-top:4px}
+.parts-bin {background:#fffdf5;display:flex;flex-direction:column;gap:14px;padding:20px}
+.parts-bin h1 {font-size:22px}
+.parts-bin .heading span {font-size:13px;color:var(--muted)}
+.parts-grid {flex:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,minmax(104px,1fr));gap:11px}
+.part {
+  min-width:0;position:relative;display:flex;flex-direction:column;gap:4px;
+  padding:14px 5px 8px;background:#e9f4f6;border:2px solid #a7c8d3;
+  border-radius:10px;box-shadow:0 2px #98bac8;touch-action:manipulation;user-select:none
+}
+.part>span {position:absolute;left:8px;top:6px;color:#51748b;font:800 12px monospace}
+.piece-icon {width:78%;height:clamp(50px,8.2vh,85px);filter:drop-shadow(0 4px 0 #163b5220);pointer-events:none}
+.part b {font-size:15px}
+.part:hover {border-color:var(--sea)}
+.part.mounted {background:#e0f5e6;border-color:#78ba99;box-shadow:0 2px #59a986}
+.part.mounted>span {color:#fff;background:#19805c;width:18px;height:18px;border-radius:4px;line-height:18px}
+.part[aria-pressed=true] {border-color:var(--ink);box-shadow:0 3px var(--ink);background:#ffe6a0}
+.part[aria-pressed=true] .piece-icon {transform:translateY(-3px)}
+.part[aria-pressed=true].mounted {background:#bdedcf}
+.assembly-next {gap:10px}
+.assembly-next button {flex:1}
+.skip-kit {font-size:13px;color:var(--sea);padding:3px}
+.rebuild {color:var(--sea);font-size:14px;border:1px solid #afcbd5;padding:6px 12px;border-radius:7px;background:#ebf7f8}
+.flat-jig {position:relative;flex:1;min-height:260px}
+.flat-jig>div {position:absolute;display:grid;place-items:center;border:2px dashed white;width:20%;height:19%}
+.flat-jig .piece-icon {opacity:.22;width:100%;height:100%;position:absolute}
+.flat-jig .fitted {border:none}
+.flat-jig .fitted svg {opacity:1}
+.flat-jig [data-piece=body]{left:25%;top:39%;width:47%;height:28%}
+.flat-jig [data-piece=wing]{left:42%;top:5%;height:90%;transform:rotate(22deg)}
+.flat-jig [data-piece=cabin]{left:43%;top:23%}
+.flat-jig [data-piece=engine]{left:71%;top:34%;height:34%}
+.flat-jig [data-piece=gear]{left:46%;top:65%}
+.flat-jig [data-piece=tail]{left:10%;top:23%;height:30%}
+.flat-jig+.plan-actions {margin-top:0}
+@media(max-width:900px){
+  .assembly {grid-template-columns:1fr;gap:14px}
+  .blueprint {min-height:0}
+  .jig {min-height:clamp(202px,40vw,355px)}
+  .part-brief {min-height:92px;padding:10px 15px;gap:11px}
+  .part-brief p {font-size:13px;line-height:1.5}
+  .part-brief h2 {font-size:16px}
+  .part-brief .pixel-gull {width:50px}
+  .parts-bin {gap:10px;padding:14px}
+  .parts-grid {grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(82px,1fr));gap:9px}
+  .parts-bin h1 {font-size:18px}
+  .piece-icon {height:48px}
+  .part {padding:10px 4px 3px}
+  .part b {font-size:13px}
+  .part>span {left:4px;top:3px;font-size:10px}
+  .plan-caption {padding:8px 13px 0;gap:8px;min-height:32px}
+  .plan-caption strong {font-size:16px}
+  .build-meter i {width:14px;height:8px}
+  .jig-tools,.plan-actions {font-size:12px;gap:5px}
+  .jig-tools {margin:0 9px 9px 0}
+  .plan-actions {margin:-39px auto 9px 9px}
+  .jig-tools button,.plan-actions button {height:30px;padding:0 8px}
+}
+@media(max-width:460px){
+  .jig-tools span {display:none}
+  .part-brief {min-height:120px;padding:9px 10px}
+  .part-brief .pixel-gull {width:41px}
+  .part-brief h2 span {font-size:12px;padding-left:6px;margin-left:6px}
+  .parts-bin {padding:10px}
+  .parts-bin .heading span {font-size:12px}
+  .piece-icon {height:41px}
+  .part {gap:2px}
+  .parts-grid {grid-template-rows:repeat(2,minmax(75px,1fr))}
+}
+@media(max-width:400px){
+  .panel .heading h1 {font-size:18px}
+  .panel .rebuild {padding:5px 7px;font-size:12px}
+}
+@media(max-width:365px){
+  .part-brief .pixel-gull {display:none}
+  .build-meter i {width:10px}
+  .jig-tools button,.plan-actions button {padding:0 5px}
+}
+
+.zoom-tools {display:flex;align-items:center;gap:4px}
+.zoom-tools output {min-width:41px;text-align:center;font:700 13px monospace}
+.zoom-tools button {width:32px;padding:0;font-size:18px;touch-action:manipulation}
+@media(max-width:1100px){.jig-tools span {display:none}}
+@media(max-width:405px){
+  .zoom-tools {gap:2px}
+  .zoom-tools output {position:absolute;right:12px;top:44px;background:#0d3756c9;padding:4px;border-radius:5px;pointer-events:none}
+  .jig-tools button,.plan-actions button {padding-inline:5px}
+}
+@media(max-width:340px){
+  .jig-tools,.plan-actions {gap:3px}
+  .jig-tools button,.plan-actions button {padding-inline:3px}
+  .zoom-tools button {width:27px}
+}

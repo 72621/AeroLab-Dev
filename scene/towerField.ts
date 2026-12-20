@@ -68,7 +68,7 @@ export function makeField() {
     b(-23,-.01,-41,63,.035,.26,taxi)
     for (const z of [-46.5,-35.5]) b(-25,0,z,64,.04,.18,taxi)
     for(const x of [4.9,5.5]) b(x,.04,-41,.22,.04,11,taxi)
-    for (let i=0;i<7;i++) b(6.1,.04,-46+i*1.6,.24,.04,.95,taxi)
+    for (const x of [6.1,6.7]) for (let i=0;i<7;i++) b(x,.04,-46+i*1.6,.24,.04,.95,taxi)
     for (let i=0;i<5;i++) {
       b(-10-i*11,-.03,-52,.16,.045,10,taxi)
       b(-10-i*11,-.03,-54,6,.045,.22,taxi)

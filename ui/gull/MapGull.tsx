@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { PointerEvent } from 'react'
+import type { PointerEvent, MouseEvent } from 'react'
 import { Gull, type Pose } from './Gull'
+import { collision, inside, rebound, velocity, type Vec } from './motion'
 import { firstVisit, rememberVisit } from './tour'
 
 type Props={
@@ -27,7 +28,8 @@ export function MapGull({mentor,archive,tour,reset,labels,toggleLabels,count,hin
   const root=useRef<HTMLDivElement>(null)
   const bird=useRef<HTMLButtonElement>(null)
   const menu=useRef<HTMLDivElement>(null)
-  const drag=useRef<{id:number;start:Point;origin:Point;moved:boolean}|undefined>(undefined)
+  const drag=useRef<{id:number;start:Point;origin:Point;trail:(Point&{t:number})[];moved:boolean}|undefined>(undefined)
+const reboundRef=useRef<number>(0)
   const [position,place]=useState<Point>()
   const [moving,setMoving]=useState(false)
   const [open,setOpen]=useState(false)
@@ -111,7 +113,7 @@ export function MapGull({mentor,archive,tour,reset,labels,toggleLabels,count,hin
   function start(e:PointerEvent<HTMLButtonElement>){
     if(!e.isPrimary||e.button!==0)return
     const {left:x,top:y}=root.current!.getBoundingClientRect()
-    drag.current={id:e.pointerId,start:{x:e.clientX,y:e.clientY},origin:{x,y},moved:false}
+    drag.current={id:e.pointerId,start:{x:e.clientX,y:e.clientY},origin:{x,y},trail:[{x:e.clientX,y:e.clientY,t:e.timeStamp}],moved:false}
     e.currentTarget.setPointerCapture(e.pointerId)
   }
   function move(e:PointerEvent<HTMLButtonElement>){
@@ -120,12 +122,37 @@ export function MapGull({mentor,archive,tour,reset,labels,toggleLabels,count,hin
     const dx=e.clientX-d.start.x,dy=e.clientY-d.start.y
     if(!d.moved&&Math.hypot(dx,dy)<6)return
     d.moved=true
+    d.trail.push({x:e.clientX,y:e.clientY,t:e.timeStamp})
+    if(d.trail.length>12)d.trail.shift()
     setOpen(false);setWelcome(false);setMoving(true)
     place(clamp({x:d.origin.x+dx,y:d.origin.y+dy}))
   }
-  function finish(){
+  function finish(release?:Point&{t:number}){
+    const d=drag.current
     drag.current=undefined
     setMoving(false);setTick(0)
+    if(!d?.moved||!position)return
+    const last=d.trail[d.trail.length-1]
+    const v=velocity(d.trail,release??{x:last.x,y:last.y,t:last.t})
+    const size=root.current?.offsetWidth??90
+    const hit=collision(position,v,{w:window.innerWidth,h:window.innerHeight,size})
+    if(hit)animateRebound(hit.at,hit.outgoing)
+  }
+  function animateRebound(at:Vec,v:Vec){
+    cancelAnimationFrame(reboundRef.current)
+    const size=root.current?.offsetWidth??90
+    const b={w:window.innerWidth,h:window.innerHeight,size}
+    setMoving(true)
+    let last=performance.now(),p={...at},vel={...v}
+    const step=(now:number)=>{
+      const dt=Math.min(.05,(now-last)/1000);last=now
+      const next=rebound(p,vel,dt*.45,b)
+      p=next.at;vel=next.v
+      place(inside(next.at,b))
+      if(Math.hypot(vel.x,vel.y)>=55&&now-last<3000)reboundRef.current=requestAnimationFrame(step)
+      else setMoving(false)
+    }
+    reboundRef.current=requestAnimationFrame(step)
   }
   function action(fn:()=>void){
     setOpen(false);setWelcome(false);setTick(0);pet(0);fn()
@@ -136,10 +163,10 @@ export function MapGull({mentor,archive,tour,reset,labels,toggleLabels,count,hin
     <button className="pet" aria-expanded={open} aria-label="小鸥，打开互动菜单" title="点我聊聊，拖动可以换位置"
       ref={bird} onPointerDown={start} onPointerMove={move}
       onPointerUp={()=>setMoving(false)}
-      onPointerCancel={finish} onPointerEnter={()=>setHover(true)} onPointerLeave={()=>setHover(false)}
+      onPointerCancel={()=>finish()} onPointerEnter={()=>setHover(true)} onPointerLeave={()=>setHover(false)}
       onClick={e=>{
         const moved=e.detail!==0&&drag.current?.moved
-        finish()
+        finish({x:e.clientX,y:e.clientY,t:e.timeStamp})
         if(moved)return
         setWelcome(false);setFact(-1);setOpen(!open)
       }}>

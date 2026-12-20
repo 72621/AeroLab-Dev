@@ -1,3 +1,6 @@
+import { Assembly } from './Assembly'
+import type { PartId } from '../scene/blocks'
+import { MapDrawer } from './MapDrawer'
 import { Rocket } from '../rocket/Rocket'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -111,6 +114,13 @@ function App(){
   useEffect(()=>{
     if(mode!=='base'){setArrival(false);setTour(false)}
   },[mode])
+  const [installed,setInstalled]=useState<PartId[]>([])
+  const [assembling,setAssembling]=useState(true)
+  function showKit(value:boolean){
+    setAssembling(value)
+    setTips(false)
+    window.scrollTo(0,0)
+  }
   const [tour,setTour]=useState(false)
   const [labels,setLabels]=useState(true)
   const [openLesson,setOpenLesson]=useState(false)
@@ -233,6 +243,7 @@ function App(){
   }
   function navigate(page:Mode) {
     setManual(false)
+    if(page==='workshop')setAssembling(mode!=='flight')
     setOpenLesson(false)
 
     if(page==='flight'){launch();return}
@@ -242,7 +253,7 @@ function App(){
   function select(id:number){
     if(task===id)return
     resetAnswer();setTask(id);setDesign(missions[id-1].initial);clearTrial();setWind(30)
-    if(inFlight)setMode('workshop')
+    if(inFlight){setAssembling(false);setMode('workshop')}
   }
   function change(k:keyof Design,value:number){
     resetAnswer()
@@ -277,7 +288,7 @@ function App(){
     '8 m/s 逆风把空速抬高了，但失速看的是迎角——先降到 14° 以下，别被地速骗了。',
     '6 米障碍加 185 kW 功率上限，单改一个参数大概率不够，试着同时调面积、迎角和功率。'
   ]
-  const coachText=manual?"用 W 和 S 调整迎角，按 R 重置试飞。":mode==='tower'?'先确认呼号和跑道，听完机组复诵再放行。':mode==='academy'?'先预测结果，再拖动滑杆验证。只改一个参数，就能看清它对升力的影响。':
+  const coachText=manual?"用 W 和 S 调整迎角，按 R 重置试飞。":mode==='workshop'&&assembling&&installed.length===6?'你的飞机已经装好了！试试调整翼面积，看看它对起飞距离有什么影响。':mode==='workshop'&&assembling?'先点一个零件看作用，再双击安装。转动蓝图，从不同角度看看每个零件装在哪里。':mode==='tower'?'你是塔台管制员。先看窗外，再点选你想让飞机做的事。打开语音，还能听到飞行员的回答。':mode==='academy'?'先预测结果，再拖动滑杆验证。只改一个参数，就能看清它对升力的影响。':
     mode==='rocket'?'火箭把燃气向后喷出，就会受到向前的推力。真空中也能加速！':
     mode==='recovery'?'回收时发动机向下喷气，向上的推力能减小下降速度。试着让火箭轻轻落在平台上。':
     mode==='base'?(coachBase[task-1]??'先读挑战目标，风洞和试飞都能验证你的设计。'):mode==='tunnel'?(calibrated.stalled?'气流开始分离。注意迎角增大时，升力系数反而下降了。':'保持机翼面积和迎角不变，把风速加倍。观察升力会变成原来的几倍。'):
@@ -286,6 +297,7 @@ function App(){
     {mode!=='base'&&<header><div className="wrap top">
       <Logo/>
         <button className="map-back" onClick={()=>navigate('base')}>← 返回地图</button>
+      <MapDrawer mode={mode} go={navigate}/>
       <span className="location">{modeName}</span>
       <button className="archive" onClick={()=>setDialog('archive')}><Icon k="archive"/>飞行档案{archive.length>0&&<b>{archive.length}</b>}</button>
       <div className="companion">
@@ -298,7 +310,7 @@ function App(){
           <div className="heading"><strong>小鸥 · {modeName}</strong><button aria-label="收起提示" onClick={()=>setTips(false)}>×</button></div>
           <p>{coachText}</p>
           <button className="primary" onClick={()=>{setTips(false);setDialog('mentor')}}>问导师 →</button>
-          {(mode==='workshop'||mode==='tunnel')&&<button className="secondary" onClick={()=>launch(plan.design)}>双机对照</button>}
+          {((mode==='workshop'&&!assembling)||mode==='tunnel')&&<button className="secondary" onClick={()=>launch(plan.design)}>双机对照</button>}
         </aside>}
       </div>
     </div></header>}
@@ -314,11 +326,13 @@ function App(){
           onAsk={()=>setDialog('mentor')}/>:mode==='base'?<section className={arrival?'island-map arriving':labels?'island-map':'island-map hide-names'} aria-label="晴空岛地图">
           {arrival&&<Arrival finish={finishArrival}/>}
           <World arriving={arrival} {...{mode,mission,design,windSpeed:wind,primary,time,resetView:home,onNavigate:navigate}}/>
+          {!tour&&!arrival&&<MapDrawer mode={mode} go={navigate}/>}
           {!tour&&!arrival&&<MapGull count={archive.length} hint={coachText} labels={labels} toggleLabels={()=>setLabels(v=>!v)}
             archive={()=>setDialog('archive')} mentor={()=>setDialog('mentor')}
             reset={()=>{setHome(v=>v+1);setLabels(true)}}
             tour={()=>{setHome(v=>v+1);setLabels(true);setTour(true)}}/>}
-        </section>:<>
+        </section>:mode==='workshop'&&assembling?
+          <Assembly design={design} installed={installed} change={setInstalled} tune={()=>showKit(false)} launch={()=>launch()}/>:<>
       <div className="layout">
         <section className="viewer" aria-label="三维航空实验区">
           {manual?<ManualFlight mission={mission} design={design} wind={wind} key={task}/>:
@@ -342,6 +356,7 @@ function App(){
             <button key={m.id} onClick={()=>select(m.id)} aria-pressed={m.id===task} title={m.name}>挑战 {m.id}</button>
           )}</div>
           <div className="heading"><h1>{heading}</h1>
+            {mode==='workshop'&&<button className="rebuild" onClick={()=>showKit(true)}>组装台</button>}
             {(mode==='workshop'||mode==='tunnel')&&<button className="reset" onClick={()=>{resetAnswer();setDesign(mission.initial);setWind(30)}}><Icon k="reset"/>重置</button>}
           </div>
           <p className="target">{mode==='tunnel'?'观察迎角改变时的升力与气流分离。':mission.target}</p>

@@ -5,7 +5,7 @@ import './guide.css'
 
 const clips=import.meta.glob<string>('./*.mp3',{query:'?inline',import:'default',eager:true})
 
-function Sky(){
+export function Sky(){
   return <svg viewBox="0 0 160 52" preserveAspectRatio="xMidYMax slice" className="guide-sky" shapeRendering="crispEdges" aria-hidden="true">
     <path fill="#82d9f1" d="M0 0h160v52H0z"/>
     <path fill="#a7e7f1" d="M0 21h160v22H0z"/>

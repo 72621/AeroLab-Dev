@@ -33,22 +33,26 @@ export function Plane({area,color=orange,incidence=0,rotor,power=125,paused=fals
   area:number;color?:string;incidence?:number;rotor?: number | MutableRefObject<number>;power?:number;paused?:boolean
 }) {
   const mesh=useMemo(()=>makePlane(area,color,incidence),[area,color,incidence])
+  return <>
+    <Batch mesh={mesh}/>
+    <Propeller rotor={rotor} power={power} paused={paused}/>
+  </>
+}
+
+export function Propeller({rotor,power=125,paused=false}:{rotor?:number|MutableRefObject<number>;power?:number;paused?:boolean}){
   const blades=useRef<T.Group>(null)
   useFrame((_,dt)=>{
     if(blades.current&&!paused){
       const rotorNow=typeof rotor==='number'?rotor:rotor?.current
-    blades.current.rotation.x=rotorNow??(blades.current.rotation.x+dt*(5+power*.052))
+      blades.current.rotation.x=rotorNow??(blades.current.rotation.x+dt*(5+power*.052))
     }
   })
-  return <>
-    <Batch mesh={mesh}/>
-    <group ref={blades} position={[propX,axleY,0]}>
+  return <group ref={blades} position={[propX,axleY,0]}>
       <mesh castShadow><boxGeometry args={[.12,2*propRadius,.19]}/><meshLambertMaterial color="#16293c"/></mesh>
       {[-1,1].map(k=><mesh key={k} position={[0,(propRadius-.13)*k,0]}>
         <boxGeometry args={[.13,.26,.2]}/><meshLambertMaterial color="#ffde77"/>
       </mesh>)}
     </group>
-  </>
 }
 
 export function Turbine({x,z,scale=1}:{x:number;z:number;scale?:number}){
