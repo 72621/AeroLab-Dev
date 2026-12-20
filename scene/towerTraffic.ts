@@ -1,5 +1,5 @@
 // 教学动画中的位置，坐标对应塔台窗外的跑道和 A 滑行道。
-export type TowerView = { stage: number; started: number; closeUp: boolean }
+export type TowerView = { stage: number; started: number; closeUp: boolean; boarding?: number }
 export const movementTime = [0, 2400, 2400, 5700, 2000]
 export const groundY = -11
 export const runwayAngle = .19
@@ -28,4 +28,10 @@ export function trafficAt(stage: number, progress: number) {
     pitch = .19 * Math.min(1,Math.max(0,(distance-56)/18))
   }
   return {x,z,height,yaw,pitch,truckX}
+}
+
+export const boardTime=4200
+export function boardProgress(start:number,now:number){
+  const t=Math.min(1,Math.max(0,(now-start)/boardTime))
+  return {t,taxi:.36*smooth(Math.min(1,t/.67))}
 }

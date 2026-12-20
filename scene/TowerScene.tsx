@@ -5,7 +5,7 @@ import { Batch, Plane, Turbine } from './Models'
 import { blocks } from './blocks'
 import { makeField, makeInspectionCar, makeSkyClouds } from './towerField'
 import { makeControlRoom, makeOperator } from './towerRoom'
-import { groundY, movementTime, trafficAt, type TowerView } from './towerTraffic'
+import { boardProgress, groundY, movementTime, trafficAt, type TowerView } from './towerTraffic'
 
 function Operator({right, active}: {right: boolean; active: boolean}) {
   const {body,head,eyes} = useMemo(()=>makeOperator(right),[right])
@@ -130,10 +130,26 @@ export function TowerScene({view,marker,area}:TowerProps) {
   }),[])
   useFrame(({camera,size,clock})=>{
     const fraction=started ? (performance.now()-started)/movementTime[stage] : 1
-    const {x,z,yaw,pitch,height,truckX}=trafficAt(stage,fraction)
+    const boarding=view.boarding?boardProgress(view.boarding,performance.now()):null
+    const {x,z,yaw,pitch,height,truckX}=boarding?trafficAt(3,boarding.taxi):trafficAt(stage,fraction)
+    if(boarding){
+      const t=boarding.t
+      const blend=T.MathUtils.smoothstep(t,0,.36)
+      const approach=T.MathUtils.smoothstep(t,.48,1)
+      const cf=Math.cos(yaw),sf=Math.sin(yaw)
+      const back=14*(1-approach)
+      const side=9*Math.sin(approach*Math.PI)
+      const y=groundY+2.65
+      camera.position.lerp(anchor.set(x-back*cf+side*sf,y+7*(1-approach),z+back*sf+side*cf),T.MathUtils.smoothstep(t,0,1))
+      const from=camera.quaternion.clone()
+      camera.lookAt(x+cf*approach*9,y-.6,z-sf*approach*9)
+      camera.quaternion.slerp(from,1-blend)
+      camera.updateMatrixWorld()
+    }
     clouds.position.x=Math.sin(clock.elapsedTime*.075)*6
     van.position.set(truckX,0,-68)
     const craft=plane.current!
+    craft.visible=!boarding||boarding.t<.93
     craft.position.set(x,groundY+height+.095,z)
     craft.rotation.set(0,yaw,pitch,'YXZ')
     shade.current!.position.set(x,groundY+.064,z)
@@ -146,7 +162,7 @@ export function TowerScene({view,marker,area}:TowerProps) {
       anchor.y+=size.width<500 ? 4.8 : 4
       anchor.project(camera)
       const px=(anchor.x+1)*size.width/2, py=(1-anchor.y)*size.height/2
-      const visible=anchor.z < 1 && anchor.z > -1 && px>43 && px<size.width-43 && py>40 && py<size.height-38
+      const visible=!boarding&&anchor.z < 1 && anchor.z > -1 && px>43 && px<size.width-43 && py>40 && py<size.height-38
       label.style.visibility=visible?'visible':'hidden'
       if(visible) label.style.transform=`translate(${Math.round(px)}px,${Math.round(py)}px)`
     }

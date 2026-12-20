@@ -1,3 +1,5 @@
+import {TowerFlight} from './gesture/TowerFlight'
+import {boardTime} from '../scene/towerTraffic'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { World } from '../scene/World'
 import type { SceneProps } from '../shared/types'
@@ -86,17 +88,26 @@ export function TowerModule({onAsk, ...scene}: SceneProps & {onAsk: () => void})
   const log = useRef<HTMLDialogElement>(null)
   const playback = useRadioPlayback()
   const {step, sent, choice, error, corrections} = radio
+  const [branch,setBranch]=useState<'choose'|'auto'|'deck'|'returned'>('choose')
+  const [demo,setDemo]=useState(false)
+  const [boarding,board]=useState(0)
+  const cleared=sent.length===3&&step===2&&branch==='choose'
+  useEffect(()=>{
+    if(!boarding)return
+    const timer=setTimeout(()=>{board(0);setBranch('deck')},boardTime)
+    return ()=>clearTimeout(timer)
+  },[boarding])
   const stage = sent.length
   const answered = stage > step
   const complete = stage === rounds.length
   const round = rounds[step]
   const message = answered ? round.readback : round.call
   const moving = !!started
-  const status = moving ? ['','滑行中','A 等待点','起飞中','离场中'][stage]
+  const status = cleared?(boarding?'进入跑道':'等待接管'):moving ? ['','滑行中','A 等待点','起飞中','离场中'][stage]
     : ['3 号机位','A 等待点','A 等待点','已离地','已移交'][stage]
 
   const occupied = stage < 2 || (stage === 2 && moving)
-  const runway = occupied ? (stage===2 ? '车辆撤离中' : '车辆作业') : stage===3 && moving ? '橙机占用' : '空闲'
+  const runway = cleared?'已放行':occupied ? (stage===2 ? '车辆撤离中' : '车辆作业') : stage===3 && moving ? '橙机占用' : '空闲'
 
   useEffect(() => {
     if (!started) return
@@ -114,27 +125,37 @@ export function TowerModule({onAsk, ...scene}: SceneProps & {onAsk: () => void})
       }
     }
     if (action.type === 'reset') {
+      setBranch('choose');board(0)
       setCloseUp(false)
       setReset(n => n + 1)
     }
-    if (next.sent.length > stage) setStarted(performance.now())
+    if (next.sent.length > stage && next.sent.length!==3) setStarted(performance.now())
     else if (action.type !== 'pick') setStarted(0)
     setRadio(next)
   }
 
-  return <div className="atc">
+  if(demo)return <TowerFlight demo wind={wind} area={scene.design.area} exit={()=>setDemo(false)}/>
+  if(branch==='deck')return <TowerFlight wind={wind} area={scene.design.area} exit={airborne=>{
+    window.scrollTo(0,0)
+    if(airborne==='landed')act({type:'reset'})
+    else if(airborne){setBranch('returned');act({type:'next'})}
+    else setBranch('choose')
+  }}/>
+  return <div className={'atc'+(boarding?' boarding':'')}>
     <div className="layout">
       <section className="viewer" aria-label="晴空岛塔台控制室">
-        <World {...scene} resetView={reset} tower={{stage, started, closeUp}}/>
+        <World {...scene} resetView={reset} tower={{stage:cleared?2:stage, started, closeUp,boarding}}/>
         <div className="hud"><Icon name="radio"/>塔台<em/>118.70 MHz</div>
         <button className="atc-view" aria-pressed={closeUp} onClick={() => setCloseUp(v => !v)}>
           <Icon name="view"/>{closeUp ? '返回席位' : '跑道特写'}
         </button>
+        {boarding>0&&<div className="atc-transfer" role="status">晴空 217　·　正在进入驾驶舱</div>}
         <span className="gesture">拖动环视 · 滚轮缩放</span>
       </section>
-      <section className="panel" aria-label="塔台指挥演练">
+      <section className="panel" aria-label="塔台指挥演练" inert={!!boarding}>
         <div className="heading">
           <h1>塔台指挥</h1>
+          <button className="reset" onClick={()=>{playback.stop();setDemo(true)}}>▶ 45 秒演示</button>
           <button className="reset" onClick={() => act({type:'reset'})}><Icon name="reset"/>重置</button>
         </div>
         <ol className="atc-progress" aria-label="放行流程">
@@ -173,17 +194,23 @@ export function TowerModule({onAsk, ...scene}: SceneProps & {onAsk: () => void})
         </> : <div className="atc-answer" role="status">
           <h2><Icon name="check"/>{complete ? '移交完成' : '复诵正确'}</h2>
           <b>你的指令</b><p>{sent[step]}</p>
-          <p>{complete ? `完成 4 轮通话，${corrections ? '修正了 '+corrections+' 次指令' : '全部一次答对'}。` : round.result}</p>
+          <p>{complete ? `完成 4 轮通话，${corrections ? '修正了 '+corrections+' 次指令' : '全部一次答对'}。` : cleared?'选择亲自驾驶或观察自动起飞。':round.result}</p>
         </div>}
+        {cleared&&<button className="primary atc-board" onClick={()=>{
+          setCloseUp(false)
+          if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)setBranch('deck')
+          else board(performance.now())
+        }}>进入驾驶舱 · 亲自起飞 <Icon name="next"/></button>}
         <div className="buttons">
           <button className="secondary" onClick={() => {playback.stop(); log.current?.showModal()}}><Icon name="log"/>通话记录</button>
           {complete ? <button className="primary" onClick={() => scene.onNavigate('flight')}>进入试飞<Icon name="next"/></button>
+            : cleared ? <button className="primary" onClick={()=>{setBranch('auto');setStarted(performance.now())}}>观察自动起飞</button>
             : answered ? <button className="primary" onClick={() => act({type:'next'})}>下一步 · {rounds[step+1].title}<Icon name="next"/></button>
             : <button className="primary" disabled={choice === null} onClick={() => act({type:'send'})}><Icon name="mic"/>发送指令</button>}
         </div>
       </section>
     </div>
-    <section className="mentor">
+    <section className="mentor" inert={!!boarding}>
       <Gull pose={complete ? 'cheer' : error ? 'think' : 'tower'}/>
       <div className="message"><h2>小鸥 · 塔台教练</h2>
         <p>{complete ? '试试把这次的起飞许可和实际试飞做个对照。拿到许可后，飞机还要有足够的升力才能离地。' : round.tip}</p>
