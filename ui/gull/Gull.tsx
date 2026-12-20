@@ -44,7 +44,7 @@ export function Gull({pose='rest',talking=false,className=''}:{pose?:Pose;talkin
         <path fill={ink} d="M7 25h8v13H7Z"/><path fill="#84deee" d="M9 27h5v9H9Z"/>
       </g>}
       {pose==='wave'&&<g className="gull-wave"><Wing/></g>}
-      {open&&<g className="gull-wings"><Wing/><Wing left/></g>}
+      {open&&<g className="gull-wings"><g className="gull-wing-right"><Wing/></g><g className="gull-wing-left"><Wing left/></g></g>}
       {pose==='point'&&<g>
         <path fill={ink} d="M27 26h19v5h-5v2H28Z"/><path fill={white} d="M30 28h14v1h-5v2h-9Z"/>
         <path fill={yellow} d="M38 24h2v-3h2v-3h2v-3h2v4h-2v3h-2v3h-4z"/>

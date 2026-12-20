@@ -252,3 +252,10 @@ main:has(.learning) {margin-top:18px}
 .power-lab .proof b {display:block}
 .power-lab .proof .reset {border:none;min-height:25px;font-size:13px;color:var(--sea)}
 @media(max-width:450px){.school-title p{font-size:12px}.power-lab .proof span{font-size:12px;min-width:122px}}
+.school-map[data-sailing=true] .world {animation:enter-coast .6s ease-out both}
+@keyframes enter-coast {from{transform:translateX(18%);opacity:.55}to{transform:translateX(0);opacity:1}}
+.school-map[data-sailing=false] .school-pins {animation:show-huts .3s ease-out}
+@keyframes show-huts {from{opacity:0}to{opacity:1}}
+.school-title[inert] {opacity:.75}
+@media(prefers-reduced-motion:reduce){.school-map[data-sailing] .world,.school-map[data-sailing] .school-pins{animation:none}}
+.school-map[data-sailing=true] .arrival-strip .primary {position:absolute;right:14px;top:14px;z-index:2;min-height:36px;font-size:13px;padding:6px 12px}

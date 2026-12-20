@@ -610,3 +610,9 @@
 .return-game .brake-lab strong {
   color: #116786;
 }
+
+.return-game .mission-report {background:#edf6f7; padding:10px; border-radius:8px; font-size:14px}
+.return-game .landing-scores caption {text-align:left; padding:4px 0}
+.return-game .limit-grid {font-size:13px; line-height:1.6; font-variant-numeric:tabular-nums}
+.return-game .pad-keys button {touch-action:none; user-select:none; -webkit-touch-callout:none}
+.return-game .viewer {scroll-margin-top:10px}

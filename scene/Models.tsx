@@ -1,5 +1,5 @@
-import {makeDeck,makeBoat} from '../rocket/deck'
-import {makePort} from './port'
+import { makeDeck, makeBoat } from '../rocket/deck'
+import { makePort } from './port'
 import { useEffect, useMemo, useRef } from 'react'
 import type { MutableRefObject } from 'react'
 import { useFrame } from '@react-three/fiber'
@@ -94,8 +94,7 @@ function Clouds(){
 }
 
 export function Island({design,onNavigate}:SceneProps) {
-  const deck=useMemo(makeDeck,[]),ship=useMemo(makeBoat,[])
-  const port=useMemo(makePort,[])
+  const deck=useMemo(makeDeck,[]), ship=useMemo(makeBoat,[]), port=useMemo(makePort,[])
   const earth=useMemo(makeIsland,[]), waves=useMemo(makeWater,[]), academy=useMemo(makeAcademy,[]), tower=useMemo(makeTower,[])
   const fan=useRef<T.Group>(null), radar=useRef<T.Group>(null)
   const yacht=useMemo(()=>blocks(b=>{
@@ -147,9 +146,9 @@ export function Island({design,onNavigate}:SceneProps) {
     <Turbine x={23.5} z={-7.6}/>
     <group position={[0,deckY,4]}><Plane area={design.area} power={design.power}/></group>
     <Clouds/>
-    {pins.map(p=><mesh key={p.mode} position={p.mode==='recovery'?p.point:p.mode==='rocket'?p.point:p.mode==='flight'?[0,1.6,4]:p.mode==='academy'?[0,3.4,30.2]:p.mode==='tower'?[0,5,-11]:[p.point.x,3,-9]}
+    {pins.map(p=><mesh key={p.mode} position={p.mode==='recovery'?[-23,0,31]:p.mode==='rocket'?[34,5,19]:p.mode==='flight'?[0,1.6,4]:p.mode==='academy'?[0,3.4,30.2]:p.mode==='tower'?[0,5,-11]:[p.point.x,3,-9]}
       onClick={e=>{if(e.delta<5){e.stopPropagation();onNavigate(p.mode)}}}>
-      <boxGeometry args={p.mode==='recovery'?[14,4,9]:p.mode==='rocket'?[10,11,10]:p.mode==='flight'?[54,3.2,7]:p.mode==='academy'?[12,6.5,6.4]:p.mode==='tower'?[8,10,7]:[12,6,9]}/>
+      <boxGeometry args={p.mode==='recovery'?[14,4,9]:p.mode==='rocket'?[12,12,11]:p.mode==='flight'?[54,3.2,7]:p.mode==='academy'?[12,6.5,6.4]:p.mode==='tower'?[8,10,7]:[12,6,9]}/>
       <meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false}/>
     </mesh>)}
   </>

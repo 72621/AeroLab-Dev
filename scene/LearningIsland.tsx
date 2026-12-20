@@ -1,3 +1,4 @@
+import { voyage, berth, skiff, foam, crossingSeconds } from './voyage'
 import { makeCadet } from './cadet'
 import { Gull } from '../ui/gull/Gull'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
@@ -8,15 +9,18 @@ import { makeHut } from './hut'
 import { makeCampus } from './campus'
 
 const colors = ['#ff8936', '#219ddd', '#f15553', '#11b99d', '#9073e2', '#ebaf25']
-type Props = { names: string[]; questions: string[]; done: boolean[]; open: (id: number) => void }
+type Crossing = { sailing: boolean; arrive: () => void }
+type Props = Crossing & { names: string[]; questions: string[]; done: boolean[]; open: (id: number) => void }
 const start = { yaw: 0.16, pitch: 0.68, scale: 1 }
 function Village({
+  sailing,
+  arrive,
   pins,
   done,
   stop,
   view,
   open,
-}: {
+}: Crossing & {
   done: boolean[]
   stop: number
   pins: (HTMLButtonElement | null)[]
@@ -45,6 +49,7 @@ function Village({
   const previous = useRef(stop)
   useEffect(() => {
     const actor = walker.current!
+    actor.rotation.y = 0
     const dest = houses[stop].point.clone().add(new Vector3(5.2, 0.1, 5))
     const old = previous.current
     previous.current = stop
@@ -60,7 +65,14 @@ function Village({
       path.current.push(dest)
     }
     invalidate()
-  }, [stop, houses, cols, invalidate])
+  }, [stop, houses, cols, invalidate, sailing])
+  const boat = useMemo(skiff, [])
+  const wake = useMemo(foam, [])
+  const hull = useRef<import('three').Group>(null)
+  const spray = useRef<import('three').Group>(null)
+  const oars = useRef<(import('three').Group | null)[]>([])
+  const elapsed = useRef(0)
+  useEffect(() => invalidate(), [sailing, invalidate])
   const projected = useMemo(() => new Vector3(), [])
   useFrame(({ camera, size }, dt) => {
     const actor = walker.current
@@ -80,10 +92,48 @@ function Village({
       invalidate()
     }
     const { yaw, pitch, scale } = view
-    camera.position.setFromSphericalCoords(120, Math.PI / 2 - pitch - (cols === 2 ? 0.23 : 0), yaw)
-    camera.position.y += 2.6
-    camera.lookAt(0, 2.6, 0)
-    camera.zoom = Math.min(size.width / (cols === 3 ? 60 : 40), size.height / (cols === 3 ? 38 : 48)) * scale
+    const end = berth(cols)
+    if (sailing) elapsed.current += Math.min(dt, 0.25)
+    const trip = voyage(cols, sailing ? elapsed.current : crossingSeconds)
+    const { reveal, speed, stroke } = trip
+    hull.current!.position.set(trip.x, -1.18 + stroke * 0.08 * speed, trip.z)
+    hull.current!.rotation.z = stroke * 0.03 * speed
+    spray.current!.scale.set(speed, 0.9, 1 + stroke * 0.04)
+    spray.current!.visible = speed > 0.02
+    oars.current.forEach((o, i) => {
+      if (!o) return
+      const side = i === 0 ? -1 : 1
+      o.rotation.y = side * (stroke * 0.56 * speed + 0.92 * (1 - speed))
+      o.rotation.x = side * (0.39 + 0.15 * Math.cos(elapsed.current * 8) * speed) * speed
+    })
+    if (sailing && actor) {
+      actor.position.copy(hull.current!.position)
+      actor.position.y += 1.05
+      actor.rotation.y = 0.78
+    }
+    if (sailing) {
+      if (trip.arrived) arrive()
+      else invalidate()
+    }
+    const angle = MathUtils.lerp(0.42, pitch + (cols === 2 ? 0.23 : 0), reveal)
+    const bearing = yaw * reveal
+    const overview =
+      Math.min(size.width / (cols === 3 ? 62 : 42), size.height / (cols === 3 ? 42 : 54)) * scale
+    const zoom = MathUtils.lerp(Math.min(size.width / 29, size.height / 15), overview, reveal)
+    // 近景跟船，横向构图从右向左过渡到码头的实际投影。
+    const z = MathUtils.lerp(trip.z, 2.8, reveal)
+    const y = MathUtils.lerp(1, 2.6, reveal)
+    const finalX = (end.x * Math.cos(yaw) - (end.z - 2.8) * Math.sin(yaw)) * overview
+    const horizontal = MathUtils.lerp(size.width * 0.34, finalX, 1 - (1 - reveal) ** 2)
+    const x = sailing
+      ? trip.x - ((trip.z - z) * Math.sin(bearing) + horizontal / zoom) / Math.cos(bearing)
+      : 0
+    camera.position.setFromSphericalCoords(120, Math.PI / 2 - angle, bearing)
+    camera.position.x += x
+    camera.position.y += y
+    camera.position.z += z
+    camera.lookAt(x, y, z)
+    camera.zoom = zoom
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
     houses.forEach(({ point }, i) => {
@@ -95,7 +145,7 @@ function Village({
         .project(camera)
       p.style.left = ((projected.x + 1) * size.width) / 2 + 'px'
       p.style.top = ((1 - projected.y) * size.height) / 2 + 'px'
-      p.style.visibility = 'visible'
+      p.style.visibility = sailing ? 'hidden' : 'visible'
     })
   })
   return (
@@ -116,9 +166,33 @@ function Village({
         shadow-camera-far={130}
       />
       <Batch mesh={campus} />
-      <group ref={walker} scale={1.18}>
+      <group ref={hull}>
+        <Batch mesh={boat} />
+        <group ref={spray} position-y={0.02}>
+          <Batch mesh={wake} />
+        </group>
+        {[-1, 1].map((side, i) => (
+          <group
+            key={side}
+            ref={(node) => {
+              oars.current[i] = node
+            }}
+            position={[0, 1.22, side * 1.2]}
+          >
+            <mesh position-z={side * 0.56}>
+              <boxGeometry args={[0.13, 0.13, 3.6]} />
+              <meshLambertMaterial color="#633414" />
+            </mesh>
+            <mesh position-z={side * 2.2}>
+              <boxGeometry args={[0.46, 0.14, 1.15]} />
+              <meshLambertMaterial color="#ffa630" />
+            </mesh>
+          </group>
+        ))}
+      </group>
+      <group ref={walker} scale={sailing ? 0.88 : 1.18}>
         <Batch mesh={avatar} />
-        <mesh rotation-x={-Math.PI / 2}>
+        <mesh visible={!sailing} rotation-x={-Math.PI / 2}>
           <ringGeometry args={[0.96, 1.23, 12]} />
           <meshBasicMaterial color="#fff675" />
         </mesh>
@@ -135,7 +209,7 @@ function Village({
             position={[0, 3, 0]}
             onClick={(e) => {
               e.stopPropagation()
-              if (e.delta < 5) open(i)
+              if (!sailing && e.delta < 5) open(i)
             }}
             onPointerOver={(e) => {
               e.stopPropagation()
@@ -153,14 +227,14 @@ function Village({
     </>
   )
 }
-export function LearningIsland({ names, done, open, questions }: Props) {
+export function LearningIsland({ sailing, arrive, names, done, open, questions }: Props) {
   const [stop, go] = useState(() => Math.max(0, done.indexOf(false)))
   function move(step: number) {
     go((s) => (s + step + names.length) % names.length)
   }
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (e.altKey || e.ctrlKey || e.metaKey || document.querySelector('dialog[open]')) return
+      if (sailing || e.altKey || e.ctrlKey || e.metaKey || document.querySelector('dialog[open]')) return
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         e.preventDefault()
         if (!e.repeat) move(e.key === 'ArrowRight' ? 1 : -1)
@@ -168,10 +242,13 @@ export function LearningIsland({ names, done, open, questions }: Props) {
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
-  }, [names.length])
+  }, [names.length, sailing])
   const pins = useRef<(HTMLButtonElement | null)[]>([])
   const stage = useRef<HTMLDivElement>(null)
   const [supported] = useState(() => !!document.createElement('canvas').getContext('webgl2'))
+  useEffect(() => {
+    if (!supported && sailing) arrive()
+  }, [supported, sailing, arrive])
   const [view, update] = useState(start)
   const drag = useRef<{ x: number; y: number; from: typeof start } | undefined>(undefined)
   function zoom(factor: number) {
@@ -181,17 +258,19 @@ export function LearningIsland({ names, done, open, questions }: Props) {
     const el = stage.current
     function wheel(e: WheelEvent) {
       e.preventDefault()
+      if (sailing) return
       zoom(e.deltaY > 0 ? 0.92 : 1.08)
     }
     el?.addEventListener('wheel', wheel, { passive: false })
     return () => el?.removeEventListener('wheel', wheel)
-  }, [])
+  }, [sailing])
   return (
-    <div className="viewer school-map">
+    <div className="viewer school-map" data-sailing={sailing}>
       <div className="world">
         {supported && (
           <div
             className="stage"
+            style={{ pointerEvents: sailing ? 'none' : undefined }}
             ref={stage}
             onPointerDown={(e) => {
               ;(e.target as HTMLElement).setPointerCapture(e.pointerId)
@@ -218,11 +297,19 @@ export function LearningIsland({ names, done, open, questions }: Props) {
               gl={{ antialias: false }}
               camera={{ far: 400 }}
             >
-              <Village done={done} stop={stop} pins={pins.current} view={view} open={open} />
+              <Village
+                sailing={sailing}
+                arrive={arrive}
+                done={done}
+                stop={stop}
+                pins={pins.current}
+                view={view}
+                open={open}
+              />
             </Canvas>
           </div>
         )}
-        <div className={supported ? 'school-pins' : 'unsupported'}>
+        <div inert={sailing} className={supported ? 'school-pins' : 'unsupported'}>
           {names.map((name, i) => (
             <button
               key={name}
@@ -239,7 +326,7 @@ export function LearningIsland({ names, done, open, questions }: Props) {
             </button>
           ))}
         </div>
-        {supported && (
+        {supported && !sailing && (
           <>
             <div className="gesture">拖动旋转 · ← → 探索</div>
             <div className="camera-tools">
@@ -256,24 +343,37 @@ export function LearningIsland({ names, done, open, questions }: Props) {
           </>
         )}
       </div>
-      <div className="guide-strip">
-        <Gull pose={done[stop]?'cheer':'point'}/>
-        <div aria-live="polite">
-          <strong>
-            小鸥教员 · {names[stop]} {done[stop] ? '★ 已获章' : ''}
-          </strong>
-          <p>{questions[stop]}</p>
+      {sailing ? (
+        <div className="guide-strip arrival-strip">
+          <Gull pose="wave" />
+          <div role="status">
+            <strong>开往学习岛</strong>
+            <p>靠岸后，点亮你的第一栋小屋。</p>
+          </div>
+          <button className="primary" onClick={arrive}>
+            跳过航行 →
+          </button>
         </div>
-        <button aria-label="上一栋" onClick={() => move(-1)}>
-          ‹
-        </button>
-        <button aria-label="下一栋" onClick={() => move(1)}>
-          ›
-        </button>
-        <button className="primary" onClick={() => open(stop)}>
-          {done[stop] ? '再练一次' : '进入小屋'} →
-        </button>
-      </div>
+      ) : (
+        <div className="guide-strip">
+          <Gull pose={done[stop] ? 'cheer' : 'point'} />
+          <div aria-live="polite">
+            <strong>
+              小鸥教员 · {names[stop]} {done[stop] ? '★ 已获章' : ''}
+            </strong>
+            <p>{questions[stop]}</p>
+          </div>
+          <button aria-label="上一栋" onClick={() => move(-1)}>
+            ‹
+          </button>
+          <button aria-label="下一栋" onClick={() => move(1)}>
+            ›
+          </button>
+          <button className="primary" onClick={() => open(stop)}>
+            {done[stop] ? '再练一次' : '进入小屋'} →
+          </button>
+        </div>
+      )}
     </div>
   )
 }

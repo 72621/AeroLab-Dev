@@ -1,0 +1,42 @@
+.arrival {
+  position:absolute; inset:0; z-index:3; overflow:hidden;
+  animation:arrival-end 5.6s both;
+}
+.arrival button {
+  position:absolute; right:14px; bottom:14px; background:#153950e8; color:white;
+  padding:8px 13px; border:1px solid #ffffff80; border-radius:7px; font-size:13px;
+}
+.arrival-mist {position:absolute;inset:0;background:#e6f7fb;animation:mist-clear 3.1s both}
+.arrival-mist svg {position:absolute;top:-9%;height:127%;width:72%;left:0;animation:drift-out 4.15s both}
+.arrival-mist svg+svg {left:auto;right:0;scale:-1 -1;animation-duration:4.35s}
+.arrival-bird,.arrival-shadow {position:absolute;left:var(--ground-x,42%);top:var(--ground-y,51%);translate:-50% -50%}
+.arrival-bird {width:clamp(50px,7vw,84px);aspect-ratio:1;translate:-50% -93.75%;transform-origin:50% 93.75%;animation:approach 5.6s linear both}
+.arrival-shadow {width:clamp(34px,5vw,60px);height:9px;background:#14324577;border-radius:50%;animation:touchdown 5.6s both}
+.arrival .pixel-gull {position:absolute;inset:0;width:100%}
+.arrival .incoming {animation:fold 5.6s steps(1) both}
+.arrival .landed {animation:stand 5.6s steps(1) both;visibility:hidden}
+.arrival .incoming :is(.gull-wing-right,.gull-wing-left) {transform-origin:28px 30px; animation:wingbeat .38s ease-in-out infinite alternate}
+.arrival .incoming .gull-wing-left {transform-origin:13px 30px;animation-name:wingbeat-left}
+.island-map.arriving :is(.pin,.plain-pin,.camera-tools) {visibility:hidden!important}
+@keyframes wingbeat {from{rotate:-18deg}to{rotate:32deg}}
+@keyframes wingbeat-left {from{rotate:18deg}to{rotate:-32deg}}
+@keyframes fold {78%{visibility:hidden}100%{visibility:hidden}}
+@keyframes stand {78%,100%{visibility:visible}}
+@keyframes mist-clear {0%,12%{background:#e6f7fb}55%,100%{background:transparent}85%{opacity:1}100%{opacity:0}}
+@keyframes drift-out {0%,10%{transform:translateX(0)}100%{transform:translateX(-106%)}}
+@keyframes approach {
+  0%,5% {left:12%;top:-8%;transform:scale(1.9) rotate(14deg)}
+  24% {left:21%;top:24%;transform:scale(1.68) rotate(9deg)}
+  39% {left:28%;top:30%;transform:scale(1.47) rotate(4deg)}
+  56% {left:35%;top:36%;transform:scale(1.22) rotate(16deg)}
+  69% {left:calc(var(--ground-x,42%) - 2%);top:calc(var(--ground-y,51%) - 6%);transform:scale(.97) rotate(-6deg)}
+  78% {left:var(--ground-x,42%);top:var(--ground-y,51%);transform:scale(.86)}
+  80% {transform:scale(.9,.72)}
+  84%,100% {transform:scale(.86)}
+}
+@keyframes touchdown {
+  0%,39% {opacity:0;transform:translateX(-150%) scale(.25)}
+  65% {opacity:.45;transform:translateX(-55%) scale(.64)}
+  78%,100% {opacity:1;transform:scale(1)}
+}
+@keyframes arrival-end {0%,92%{opacity:1}100%{opacity:0}}

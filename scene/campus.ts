@@ -1,9 +1,11 @@
+import {berth} from './voyage'
 import { blocks } from './blocks'
 export function makeCampus(cols: number) {
   const rows = 6 / cols
   return blocks((b) => {
     const hw = cols * 8 + 1,
       hd = rows * 8 + 1
+    const dock=berth(cols)
     const islandH = 0
     const seed = (n: number) => {
       let s = n % 2147483647
@@ -94,6 +96,7 @@ export function makeCampus(cols: number) {
       if ((x + 100) % 9 === 0) continue
       b(x, islandH, -hd + 2, 0.18, 0.7, 0.18, '#f0d9a6')
       b(x, islandH + 0.45, -hd + 2, 1, 0.12, 0.12, '#f0d9a6')
+      if(Math.abs(x-dock.x)<2)continue
       b(x, islandH, hd - 2, 0.18, 0.7, 0.18, '#f0d9a6')
       b(x, islandH + 0.45, hd - 2, 1, 0.12, 0.12, '#f0d9a6')
     }
@@ -104,6 +107,12 @@ export function makeCampus(cols: number) {
       b(-hw + 2, islandH + 0.45, z, 0.12, 0.12, 1, '#f0d9a6')
       b(hw - 2, islandH, z, 0.18, 0.7, 0.18, '#f0d9a6')
       b(hw - 2, islandH + 0.45, z, 0.12, 0.12, 1, '#f0d9a6')
+    }
+    // 学习岛南岸的登船栈桥
+    for(let i=0;i<10;i++)b(dock.x,.01,hd-3+i*.65,3.2,.14,.61,i%2?'#ce884a':'#e89e56')
+    for(const sign of [-1,1]){
+      b(dock.x+sign*1.45,-1.25,hd+2.5,.35,1.9,.35,'#6f4834')
+      b(dock.x+sign*1.45,.65,hd+2.5,.38,.15,.38,'#fff8d9')
     }
     // wooden pier at +x or +z edge
     const pierZ = Math.floor(hd * 0.22)
@@ -132,7 +141,7 @@ export function makeCampus(cols: number) {
     }
     buoy(-hw - 4, -hd * 0.3, '#ff5252')
     buoy(hw + 5, hd * 0.2, '#ffd84a')
-    buoy(-hw * 0.4, hd + 5, '#7be0ff')
+    buoy(-hw * 0.8, hd + 5, '#7be0ff')
     buoy(hw * 0.5, -hd - 5, '#ff8c42')
     // small sailboats
     const boat = (x: number, z: number) => {

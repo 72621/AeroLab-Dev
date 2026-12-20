@@ -1,3 +1,8 @@
+import { Canvas, useThree } from '@react-three/fiber'
+import { useMemo } from 'react'
+import { blocks } from '../scene/blocks'
+import { Batch } from '../scene/Models'
+import { makeBooster } from './booster'
 import type { Design, Frame } from './sim'
 
 export function LaunchView({ frame, design, phase }: { frame: Frame; design: Design; phase: string }) {
@@ -6,17 +11,10 @@ export function LaunchView({ frame, design, phase }: { frame: Frame; design: Des
     fuel = Math.max(0, Math.min(1, frame.fuel / design.fuel))
   const alt = Math.min(1, h / 12000)
   const ground = Math.min(500, h * 0.55)
-  const showFlame = !!frame.lit && (phase === 'play' || phase === 'pause')
-  const f = Math.floor(t * 12)
-  const flick = f % 3
   const skyTop = `rgb(${60 - 50 * alt},${170 - 152 * alt},${225 - 175 * alt})`
   const skyBot = `rgb(${255 - 219 * alt},${235 - 170 * alt},${190 - 60 * alt})`
-  const baseY = 340 - Math.min(26, h * 0.14)
-  const rocketH = 210
-  const top = baseY - rocketH
-  const cx = 360
-
   return (
+    <>
     <svg
       viewBox="0 0 720 420"
       width="100%"
@@ -31,18 +29,6 @@ export function LaunchView({ frame, design, phase }: { frame: Frame; design: Des
           <stop offset="80%" stopColor={skyBot} />
           <stop offset="100%" stopColor={alt > 0.6 ? '#04122b' : '#ffe8b0'} />
         </linearGradient>
-        <linearGradient id="metal" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stopColor="#c8d2dc" />
-          <stop offset="35%" stopColor="#ffffff" />
-          <stop offset="65%" stopColor="#e6edf3" />
-          <stop offset="100%" stopColor="#8c99a6" />
-        </linearGradient>
-        <linearGradient id="orange" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stopColor="#ff8a1f" />
-          <stop offset="40%" stopColor="#ffd27a" />
-          <stop offset="65%" stopColor="#ff9b2e" />
-          <stop offset="100%" stopColor="#b34a00" />
-        </linearGradient>
         <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="#3d8fb8" />
           <stop offset="100%" stopColor="#1e5a80" />
@@ -51,9 +37,7 @@ export function LaunchView({ frame, design, phase }: { frame: Frame; design: Des
           <stop offset="0%" stopColor="#5aa84a" />
           <stop offset="100%" stopColor="#2f6b34" />
         </linearGradient>
-        <clipPath id="winClip">
-          <circle cx={cx} cy={top + 86} r="10" />
-        </clipPath>
+
       </defs>
       <rect width="720" height="420" fill="url(#sky)" />
       {alt > 0.35 &&
@@ -152,128 +136,57 @@ export function LaunchView({ frame, design, phase }: { frame: Frame; design: Des
         <path d="M468 332h70v6h-70z" fill="#79e0f1" />
         <path d="M504 312v-27" stroke="#33485c" strokeWidth="4" />
         <circle cx="504" cy="285" r="4" fill="#f4432b" />
-        <g transform="translate(330,340)">
-          <rect x="0" y="10" width="60" height="32" fill="#8a96a3" />
-          <rect x="0" y="10" width="60" height="6" fill="#c3ced8" />
-          <rect x="8" y="22" width="12" height="12" fill="#3a4652" />
-          <rect x="28" y="22" width="24" height="10" fill="#5d6b7a" />
-          <rect x="-6" y="38" width="72" height="10" fill="#5a6672" />
-        </g>
-        <g transform="translate(110 8)">
-          <path fill="#b73929" d="M100 100h112v10H100zM100 211h110v9H100z" />
-          <rect x="90" y="328" width="100" height="40" fill="#33485c" />
-          <rect x="104" y={110} width="12" height="230" fill="#e8edf1" />
-          <rect x="104" y={110} width="4" height="230" fill="#ffffff" />
-          {Array.from({ length: 12 }).map((_, i) => {
-            const y = 116 + i * 18
-            return (
-              <g key={'tw' + i}>
-                <rect x="116" y={y} width="18" height="4" fill="#d6dde3" />
-                <rect x="134" y={y + 4} width="18" height="4" fill="#e8edf1" />
-                <rect x="152" y={y + 8} width="18" height="4" fill="#d6dde3" />
-              </g>
-            )
-          })}
-          {Array.from({ length: 6 }).map((_, i) => (
-            <rect key={'tr' + i} x="104" y={116 + i * 38} width="66" height="5" fill="#c8302f" />
-          ))}
-          <rect x="164" y={110} width="6" height="230" fill="#9aa6b2" />
-          <rect x="150" y={104} width="20" height="10" fill="#d6dde3" />
-          <rect x="150" y={104} width="20" height="3" fill="#ffffff" />
-        </g>
-      </g>
-      <g>
-        {showFlame && (
-          <g transform={`translate(${cx},${baseY + 8})`}>
-            <rect x="-12" y="0" width="24" height={flick === 0 ? 26 : 34} fill="#ff9d1f" />
-            <rect x="-7" y="0" width="14" height={flick === 1 ? 40 : 30} fill="#ffd84a" />
-            <rect x="-3" y="0" width="6" height={flick === 2 ? 44 : 36} fill="#fff6b0" />
-            <rect x="-18" y="4" width="10" height="12" fill="#ff6a00" opacity="0.8" />
-            <rect x="8" y="4" width="10" height="12" fill="#ff6a00" opacity="0.8" />
-            <rect x="-16" y="22" width="6" height="6" fill="#ffb347" />
-            <rect x="10" y="18" width="5" height="5" fill="#ffb347" />
-            <rect x="-4" y="30" width="4" height="4" fill="#ffcf66" />
-          </g>
-        )}
-        <g>
-          <polygon
-            points={`${cx - 31},${baseY - 18} ${cx - 46},${baseY} ${cx - 31},${baseY} `}
-            fill="#c8302f"
-          />
-          <polygon
-            points={`${cx + 31},${baseY - 18} ${cx + 46},${baseY} ${cx + 31},${baseY} `}
-            fill="#e8edf1"
-          />
-          <polygon
-            points={`${cx - 31},${baseY - 18} ${cx - 31},${baseY} ${cx - 22},${baseY - 6}`}
-            fill="#8c99a6"
-          />
-          <polygon
-            points={`${cx + 31},${baseY - 18} ${cx + 31},${baseY} ${cx + 22},${baseY - 6}`}
-            fill="#b0bcc6"
-          />
-          <rect x={cx - 29} y={baseY - 12} width="58" height="10" fill="#5d6b7a" />
-          <rect x={cx - 24} y={baseY - 2} width="48" height="6" fill="#2e3843" />
-          <rect x={cx - 18} y={baseY + 4} width="36" height="8" fill="#8a96a3" />
-          <rect x={cx - 20} y={baseY + 8} width="40" height="4" fill="#3a4652" />
-        </g>
-        <g>
-          <rect x={cx - 35} y={top} width={70} height={210 - 10} fill="url(#metal)" />
-          <rect x={cx - 35} y={top} width="8" height={200} fill="#ffffff" opacity="0.5" />
-          <rect x={cx + 27} y={top} width="8" height={200} fill="#6f7d8c" opacity="0.7" />
-          <polygon
-            points={`${cx},${top - 38} ${cx + 35},${top + 4} ${cx - 35},${top + 4}`}
-            fill="url(#orange)"
-          />
-          <polygon
-            points={`${cx},${top - 38} ${cx - 35},${top + 4} ${cx - 6},${top + 4}`}
-            fill="#ffd27a"
-            opacity="0.6"
-          />
-          <polygon
-            points={`${cx},${top - 38} ${cx + 35},${top + 4} ${cx + 6},${top + 4}`}
-            fill="#b34a00"
-            opacity="0.5"
-          />
-          <path d={`M325 ${top + 7}h70v13h-70zM325 ${top + 171}h70v9h-70z`} fill="#fb7629" />
-          <path d={`M325 ${baseY - 53}l-21 30v21h21zM395 ${baseY - 53}l21 30v21h-21z`} fill="#db4325" />
-          <rect x={cx - 24} y={top + 30} width="48" height="10" fill="#e8edf1" />
-          <rect x={cx - 24} y={top + 30} width="48" height="3" fill="#ffffff" />
-          <rect x={cx - 24} y={top + 60} width="48" height="8" fill="#c8302f" />
-          <rect x={cx - 24} y={top + 120} width="48" height="6" fill="#c8302f" />
-          <rect x={cx - 24} y={top + 160} width="48" height="6" fill="#c8302f" />
-          <rect x={cx - 16} y={top + 70} width="32" height="44" fill="#5d6b7a" />
-          <rect x={cx - 14} y={top + 72} width="28" height="40" fill="#2e3843" />
-          <circle cx={cx} cy={top + 86} r="10" fill="#8fd8ff" />
-          <circle cx={cx} cy={top + 86} r="10" fill="none" stroke="#ffffff" strokeWidth="2" />
-          <circle cx={cx - 3} cy={top + 83} r="3" fill="#ffffff" opacity="0.8" />
-          <rect x={cx - 6} y={top + 130} width="12" height="20" fill="#8a96a3" />
-          <rect x={cx - 6} y={top + 130} width="3" height="20" fill="#e8edf1" />
-          <rect x={cx - 4} y={top + 132} width="8" height="16" fill="#3d8fb8" />
-          <rect x={cx + 18} y={top + 72} width="8" height={Math.round(108)} fill="#22303c" />
-          <rect
-            x={cx + 18}
-            y={top + 72 + Math.round(108 * (1 - fuel))}
-            width="8"
-            height={Math.round(108 * fuel)}
-            fill="#ffd84a"
-          />
-          <rect
-            x={cx + 20}
-            y={top + 72 + Math.round(108 * (1 - fuel))}
-            width="2"
-            height={Math.round(108 * fuel)}
-            fill="#fff6b0"
-          />
-          <rect x={cx - 16} y={top + 176} width="32" height="10" fill="#8a96a3" />
-          <rect x={cx - 16} y={top + 176} width="32" height="3" fill="#ffffff" />
-        </g>
-        <g transform={`translate(${cx - 31},${baseY - 56})`}>
-          <polygon points="0,0 18,10 18,26 0,26" fill="#e8edf1" />
-          <polygon points="0,0 18,10 18,16 0,8" fill="#ffffff" />
-          <polygon points="0,18 18,28 18,26 0,26" fill="#9aa6b2" />
-        </g>
       </g>
     </svg>
+    <div style={{ position: 'absolute', inset: '0 0 52px', pointerEvents: 'none' }}>
+      <Canvas orthographic dpr={1} camera={{ position: [0,0,900], far: 2000 }} gl={{ antialias:false }}>
+        <LaunchStack frame={frame} design={design} phase={phase} fuel={fuel} />
+      </Canvas>
+    </div>
+    </>
   )
+}
+
+function LaunchStack({ frame, design, phase, fuel }: { frame: Frame; design: Design; phase: string; fuel: number }) {
+  const size = useThree(s => s.size)
+  const booster = useMemo(makeBooster, [])
+  const tower = useMemo(() => blocks(b => {
+    b(-2,-2,0,15,1.8,7,'#34475d')
+    b(-2,-0.2,0,15,0.4,7,'#cadce5')
+    for (let i=0; i<12; i++) b(i-7.5,-1,3.51,0.6,0.6,0.1,'#ffbd35')
+    for (const x of [-8,-5]) b(x,0,0,0.5,16,1,'#e44332')
+    for (let i=0; i<8; i++) {
+      b(-6.5,i*2,0,3.5,0.28,1,'#fffbde')
+      b(-6.5,i*2-0.7,0,0.23,3.5,0.5,'#bccedd',i%2 ? 1 : -1)
+    }
+    b(-4.8,11,0,5.6,0.55,1,'#d9472a')
+    b(-6.5,16,0,4,0.45,2,'#263951')
+    b(-8,16.45,0,0.45,0.65,0.45,'#ff5830')
+  }), [])
+  const scale = Math.min(size.height / 28, size.width / 23)
+  const lift = Math.min(2, frame.h / 70)
+  const length = (2 + design.thrust / 10) * (1 + 0.12 * Math.sin(frame.t * 9))
+  return <>
+    <hemisphereLight args={['#fff9ee','#bedaff',1.6]} />
+    <directionalLight position={[-10,18,12]} intensity={2.1} />
+    <group scale={scale} rotation={[0.12,-0.32,0]}>
+      <group position-y={-9 - Math.min(30, frame.h / 24)}>
+        <Batch mesh={tower} />
+      </group>
+      <group position-y={-9 + lift}>
+        <Batch mesh={booster} />
+        <mesh position={[1.5, 6 + fuel * 2.8, 2.06]}>
+          <boxGeometry args={[0.24, 5.6 * fuel, 0.1]} />
+          <meshBasicMaterial color="#ffbc15" />
+        </mesh>
+        {frame.lit && (phase === 'play' || phase === 'pause') &&
+          ['#ff5025','#ffac28','#fff5ae'].map((color,i) => (
+            <mesh key={color} position={[0,0.8-length*(1-i*0.25)/2,0]}>
+              <boxGeometry args={[1+i*0.55,length*(1-i*0.25),1+i*0.55]} />
+              <meshBasicMaterial color={color} />
+            </mesh>
+          ))}
+      </group>
+    </group>
+  </>
 }

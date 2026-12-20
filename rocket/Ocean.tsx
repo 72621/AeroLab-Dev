@@ -4,6 +4,7 @@ import * as T from 'three'
 import { Batch } from '../scene/Models'
 import { blocks } from '../scene/blocks'
 import { makeDeck, makeBoat } from './deck'
+import { core } from './SpaceScene'
 import { makeBooster } from './booster'
 import { grade, type State } from './landing'
 
@@ -56,8 +57,8 @@ function coast() {
     }
   })
 }
-function World({ s, zoom }: { s: State; zoom: number }) {
-  const [water, pad, ship, rocket] = useMemo(() => [coast(), makeDeck(), makeBoat(), makeBooster()], [])
+function World({ s, zoom, connected }: { s: State; zoom: number; connected: boolean }) {
+  const [water, pad, ship, rocket] = useMemo(() => [coast(), makeDeck(), makeBoat(), connected ? core() : makeBooster()], [connected])
   const size = useThree((r) => r.size)
   const failed = s.y === 0 && grade(s).label === '回收失败'
   const hard = s.y === 0 && grade(s).label === '硬着陆'
@@ -89,14 +90,43 @@ function World({ s, zoom }: { s: State; zoom: number }) {
       <group scale={fit * Math.min(zoom, 1.05)} rotation={[0.34, -0.12, 0]}>
         <group position-y={-height * 0.5 - 3.7}>
           <Batch mesh={water} />
-          <Batch mesh={pad} />
-          <group position={[20, -2.9, -16]} rotation-y={-0.32}>
+          <group position-x={Math.sin(s.t)*1.7}>
+            {Array.from({ length: 22 }, (_, i) => (
+              <mesh key={i} position={[(i*17)%48-24,-2.4,(i*7)%25+9]}>
+                <boxGeometry args={[1+i%4,0.08,0.32]} />
+                <meshBasicMaterial color="#c4fcff" />
+              </mesh>
+            ))}
+          </group>
+          <group position-y={0.12*Math.sin(s.t*1.9)*Math.min(1,s.y/12)}>
+            <Batch mesh={pad} />
+          </group>
+          {s.power>0&&s.y<15&&Array.from({length:18},(_,i)=>{
+            const age=(s.t*2+i*0.17)%1
+            return <mesh key={i} position={[s.x+Math.cos(i*3.8)*age*9,0.4+age,Math.sin(i*3.8)*age*8]} scale={0.4+age}>
+              <boxGeometry/><meshBasicMaterial transparent opacity={(1-age)*0.6} color="#e6faff"/>
+            </mesh>
+          })}
+          {[-1,1].map(side => (
+            <mesh key={side} position={[side*8,0.34,0]}>
+              <boxGeometry args={[0.25,0.1,12]} />
+              <meshBasicMaterial color={Math.abs(s.x) <= 8 ? '#55ffcb' : '#ff582d'} />
+            </mesh>
+          ))}
+          <mesh position={[s.x,0.38,0]} scale={1 + spread}>
+            <boxGeometry args={[2,0.03,1.5]} />
+            <meshBasicMaterial color="#0c243d" transparent opacity={0.18 + spread*0.32} />
+          </mesh>
+          <group position={[20, -2.9 + 0.2 * Math.sin(s.t * 2), -16]} rotation-y={-0.32}>
             <Batch mesh={ship} />
           </group>
           <group position={[s.x, height + 0.4, 0]} scale={0.64}>
             <group ref={wreck}>
               <group rotation-z={(-s.angle * Math.PI) / 180}>
                 <Batch mesh={rocket} />
+                {connected&&[-1,1].map(k=><mesh key={k} position={[k*2.9,11,0]}>
+                  <boxGeometry args={[2,0.3,2]}/><meshStandardMaterial color="#284660"/>
+                </mesh>)}
                 {[-1, 1].map((k) => (
                   <group
                     key={k}
@@ -146,7 +176,7 @@ function World({ s, zoom }: { s: State; zoom: number }) {
     </>
   )
 }
-export function Ocean({ state, zoom }: { state: State; zoom: number }) {
+export function Ocean({ state, zoom, connected = false }: { state: State; zoom: number; connected?: boolean }) {
   return (
     <div style={{ position: 'absolute', inset: 0 }}>
       <Canvas
@@ -155,7 +185,7 @@ export function Ocean({ state, zoom }: { state: State; zoom: number }) {
         dpr={1}
         gl={{ antialias: false }}
       >
-        <World s={state} zoom={zoom} />
+        <World connected={connected} s={state} zoom={zoom} />
       </Canvas>
     </div>
   )

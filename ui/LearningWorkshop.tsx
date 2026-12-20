@@ -101,6 +101,7 @@ export function LearningWorkshop(props:Props){
   }
   const [index,setIndex]=useState(-1)
   const linked=new URLSearchParams(location.search).get('lesson')
+  const [sailing,setSailing]=useState(()=>!linked&&!props.openLesson&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [report,setReport]=useState(linked==='report')
   const [hall,setHall]=useState(linked==='cinema'||linked==='brake'||linked==='report')
   const [training,train]=useState(linked==='brake')
@@ -174,7 +175,7 @@ export function LearningWorkshop(props:Props){
   if(!film&&hall)return <Cinema report={()=>{setReport(true);train(false);window.scrollTo(0,0)}} back={()=>{setHall(false);train(false)}} training={training} train={train}
     recover={()=>props.onNavigate('recovery')} open={(id:Film,time)=>showFilm('island',id,time)}/>
   if(map&&!tour)return <section className="learning" aria-label="学习工坊">
-    <div className="course-bar school-title">
+    <div className="course-bar school-title" inert={sailing}>
       <h1><Book/>学习岛</h1>
       <div className="mf-route"><button className="hall-link" onClick={()=>setHall(true)}>★ 小鸥科学放映厅</button>
         <FilmButton open={()=>showFilm('island')}/>
@@ -184,7 +185,7 @@ export function LearningWorkshop(props:Props){
       <Passport names={names} done={done} open={id=>choose(id-1)}/>
       <button className="tour-switch" onClick={()=>setTour(true)}>漫游展区</button>
     </div>
-    <LearningIsland names={names} done={done} questions={['飞机为什么能起飞？',...lessons.map(l=>l.title)]} open={id=>choose(id-1)}/>
+    <LearningIsland sailing={sailing} arrive={()=>setSailing(false)} names={names} done={done} questions={['飞机为什么能起飞？',...lessons.map(l=>l.title)]} open={id=>choose(id-1)}/>
   </section>
   return <section className="learning" aria-label="学习工坊">
     {!film&&<div className="course-bar">

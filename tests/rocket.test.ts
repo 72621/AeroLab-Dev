@@ -134,3 +134,15 @@ test('燃烧时间、总时间与 twr/burn 一致', () => {
     assert.ok(r.frames[litFrames.length].t >= eb)
   }
 })
+
+import { changes } from '../rocket/mission'
+
+test('增加燃料降低起飞推重比，却能延长燃烧并越过目标', () => {
+  const base = { fuel: 250, payload: 100, thrust: 17 }
+  const next = { ...base, fuel: 300 }
+  assert.deepEqual(changes(base, next), ['fuel'])
+  assert.equal(changes(base, { ...next, thrust: 18 }).length, 2)
+  const a = simulate(base)
+  const b = simulate(next)
+  assert.ok(a.twr > b.twr && a.burn < b.burn && a.peak < goal && b.peak >= goal)
+})
