@@ -123,6 +123,7 @@ function Rig({mode,rig,towerPlayer,labels,planes,live}:RigProps){
       const x=T.MathUtils.clamp((pt.x+1)*w/2,42,w-42)
       const y=T.MathUtils.clamp((1-pt.y)*h/2-2.35*scale-4,w<540?57:76,h-60)
       el.style.transform='translate(-50%,-100%) translate('+Math.round(x)+'px,'+Math.round(y)+'px)'
+      el.textContent=plane.sample.height.toFixed(1)+' m'
     })
   },-1)
   return <>
