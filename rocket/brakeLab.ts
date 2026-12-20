@@ -1,8 +1,13 @@
-import { initial, step, manual, grade } from './landing'
+import { initial, step, manual, grade, type State } from './landing'
 
 export function trial(height: number) {
+  return traceTrial(height)
+}
+
+export function traceTrial(height: number, record?: (state: State) => void) {
   const held = new Set(['KeyW'])
   let s = initial()
+  record?.(s)
   let entry = 0
   let emptyAt = 0
   let first = true
@@ -17,6 +22,7 @@ export function trial(height: number) {
     }
     const { power, turn } = press ? manual(s, held) : { power: 0, turn: 0 }
     s = step(s, power, turn, 1 / 120)
+    record?.(s)
     if (!consumed && s.fuel <= 1e-6) {
       consumed = true
       emptyAt = s.y

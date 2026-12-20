@@ -248,3 +248,33 @@ test('模型给出不匹配的角度时回退',async t=>{
   assert.equal(result.source,'本地计算')
   assert.deepEqual(result.proposal,blue)
 })
+
+test('实验复盘只发送重算的事实，不带飞机参数，不能触发改装',async t=>{
+  const requests=await setup(t,[{content:'反推时机影响减速距离。'}])
+  const send=(height:number)=>fetch('/api/mentor',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({experiment:{kind:'brake',height,extra:'fake'},question:'帮我改装飞机'})})
+  assert.equal((await send(99)).status,400)
+  assert.equal((await send(10)).status,200)
+  assert.equal(requests.length,1)
+  assert.ok(!('tools' in requests[0]))
+  const text=requests[0].messages.at(-1)!.content
+  assert.match(text,/8.41/)
+  assert.doesNotMatch(text,/fake|mission|design/)
+})
+
+test('学习报告单独校验，模型只接收摘要，不得调试飞工具',async t=>{
+  const calls=await setup(t,[{content:'两次尝试之间升力增加了。'},tool({alpha:12})])
+  const notebook={lift:[15,32],guess:[],dock:[1,0],brake:[],landing:[]}
+  const send=(data:unknown)=>fetch('/api/mentor',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+  for(const data of [{notebook,history:[]},{notebook,question:'帮我改装飞机'},{notebook:{...notebook,brake:[70]}},
+      {notebook:{...notebook,lift:[],dock:[]}},{notebook:{...notebook,name:'name'}}])
+    assert.equal((await send(data)).status,400)
+  assert.equal((await send({notebook})).status,200)
+  assert.equal(calls.length,1)
+  assert.equal(calls[0].messages.length,2)
+  assert.ok(!('tools' in calls[0]))
+  const prompt=calls[0].messages[1].content
+  assert.match(prompt,/右侧越界.*停靠成功/)
+  assert.doesNotMatch(prompt,/mission|design|notebook|\[15,32\]/)
+  assert.equal((await send({notebook})).status,502)
+})

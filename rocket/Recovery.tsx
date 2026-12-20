@@ -1,5 +1,9 @@
 import { retry, signed, type Launch, type Scores } from './mission'
 import { goal } from './sim'
+import {record} from '../ui/microflight/journal'
+import {Review} from '../ui/microflight/Review'
+import type {Ignition} from '../coach/experiment'
+import {compareHeight} from '../ui/microflight/records'
 import { trial } from './brakeLab'
 import { missions } from '../physics/flight'
 import { useEffect, useRef, useState } from 'react'
@@ -94,7 +98,7 @@ function BrakeLab() {
           </button>
         ))}
       </div>
-      <button disabled={!pick} onClick={() => setTested(true)}>验证预测</button>
+      <button disabled={!pick} onClick={() => { if (pick) { compareHeight(pick); setTested(true) } }}>验证预测</button>
       {run ? (
         <>
           <p>触地速度 · {experiments.map(e => e.height + ' m → ' + e.impact.toFixed(1) + ' m/s').join(' ｜ ')}</p>
@@ -117,6 +121,7 @@ function BrakeLab() {
                   run.impact.toFixed(1) +
                   ' m/s。低速辅助随后减小推力，避免反向升空。'}
           </p>
+          <Review data={{kind:'brake',height:run.height}}/>
         </>
         </>
       ) : (
@@ -173,7 +178,7 @@ export function Recovery({ back, launch, scores, save }: {
   }
   const keys = useRef(new Set<string>())
   const current = useRef(state)
-  const first = useRef<number | null>(null)
+  const first = useRef<Ignition | null>(null)
   const sky = useRef<HTMLDivElement>(null)
   const [zoom, setZoom] = useState(1)
   const done = phase === 'done',
@@ -234,13 +239,17 @@ export function Recovery({ back, launch, scores, save }: {
       const input = new Set([...held, ...touches.current.values()])
       while (debt >= 1 / 120 && s.y > 0) {
         const cmd = auto ? pilot(s) : manual(s, input)
-        if (cmd.power > 0 && s.fuel > 0 && first.current === null) first.current = s.y
+        if(!first.current&&cmd.power>0&&s.fuel>1e-6)first.current={height:s.y,speed:-s.vy}
         s = step(s, cmd.power, cmd.turn, 1 / 120)
         debt -= 1 / 120
       }
       current.current = s
       draw(s)
       if (s.y <= 0) {
+        if(!auto){
+          const label=grade(s).label
+          record('landing',label==='完美着陆'?2:label==='硬着陆'?1:0)
+        }
         setPhase('done')
         save((old) => ({ ...old, [mode]: s }))
         return
@@ -347,8 +356,9 @@ export function Recovery({ back, launch, scores, save }: {
                 ))}
                 <small>按绝对值判定，括号内依次为完美、硬着陆上限。最差一项与余油影响得分。</small>
               </div>}
-              <p>{tip(state, done, auto, first.current)}</p>
-            {done&&<button className="return-link" onClick={()=>{current.current=initial();draw(current.current);setMode('manual');setPhase('ready')}}>回看反推实验 →</button>}
+              <p>{tip(state, done, auto, first.current?.height??null)}</p>
+            {done&&<Review data={{kind:'landing',auto,state,first:first.current}}/>}
+            {done&&<button className="return-link"  onClick={()=>{current.current=initial();draw(current.current);setMode('manual');setPhase('ready')}}>回看反推实验 →</button>}
             </div>
           </>
         )}

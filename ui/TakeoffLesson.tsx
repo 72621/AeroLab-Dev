@@ -1,16 +1,19 @@
+import {FilmButton} from './microflight/FlightLesson'
 import {PowerExperiment} from './PowerExperiment'
 import { useState } from 'react'
 import type { Design, Mission } from '../shared/types'
 import { ranges, thrustAt, criticalAngle, simulate } from '../physics/flight'
 import { Coast } from '../scene/Coast'
 import { evaluate } from './takeoffModel'
-import gull from './gull.svg'
+import { Gull } from './gull/Gull'
 
 type Props = {
   design: Design
   mission: Mission
   windSpeed: number
   onTrial: (plane: Design) => void
+  player:React.ReactNode
+  film:()=>void
   earned:boolean
   award:()=>void
   next: () => void
@@ -27,7 +30,7 @@ const explanations = {
     criticalAngle +
     '° 时升力系数最高，再抬高机头会使上翼面气流大范围分离，升力反而下降。',
 }
-export function Takeoff({ design, mission, windSpeed, onTrial, next,earned,award }: Props) {
+export function Takeoff({ design, mission, windSpeed, onTrial, next,earned,award,film,player }: Props) {
   const [plane, set] = useState(design)
   const [speed, setSpeed] = useState(windSpeed)
   const [focus, select] = useState<keyof typeof explanations>('lift')
@@ -45,6 +48,7 @@ export function Takeoff({ design, mission, windSpeed, onTrial, next,earned,award
     ['power', 'thrust'],
     ['mass', 'weight'],
   ] as const
+  if(player)return player
   return (
     <div className="classroom takeoff">
       <section className="bench">
@@ -53,6 +57,7 @@ export function Takeoff({ design, mission, windSpeed, onTrial, next,earned,award
           <p>
             发动机推着飞机向前加速，空气流过机翼，产生升力。滑跑时，升力逐渐接过机轮承担的重量。当升力超过重力，飞机就开始离地。
           </p>
+          <FilmButton open={film}/>
         </div>
         <div className="forces">
           <Coast design={plane} wind={speed} />
@@ -89,7 +94,7 @@ export function Takeoff({ design, mission, windSpeed, onTrial, next,earned,award
         </div>
         <PowerExperiment {...{plane,speed,limit:mission.powerCap,earned,award}}/>
         <section className="mentor">
-          <img src={gull} alt="" />
+          <Gull pose="teach"/>
           <div className="message">
             <h2>
               为什么会这样？<small>点图中的力查看解释</small>

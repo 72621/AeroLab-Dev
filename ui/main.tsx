@@ -8,7 +8,9 @@ import type { Answer } from '../coach/mentor'
 import type { Design, Flight, Mode, Sample } from '../shared/types'
 import { Chart } from './Chart'
 import ManualFlight from './ManualFlight'
-import gull from './gull.svg'
+import { Gull } from './gull/Gull'
+import { Guide } from './gull/Guide'
+import { firstVisit, rememberVisit, type Destination } from './gull/tour'
 import './style.css'
 import { LearningWorkshop } from './LearningWorkshop'
 import { readProgress } from './lessons'
@@ -101,17 +103,28 @@ function App(){
     return id && (id==='recovery'||Object.prototype.hasOwnProperty.call(pages,id)) ? id as Mode : 'base'
   })
   const [manual,setManual]=useState(()=>new URLSearchParams(location.search).get('module')==='manual')
+  const [tour,setTour]=useState(()=>mode==='base' && firstVisit())
+  const [openLesson,setOpenLesson]=useState(false)
+  function finishGuide(page?:Destination, film=false){
+    rememberVisit()
+    setTour(false)
+    if(!page)return
+    navigate(page)
+    setOpenLesson(film)
+  }
   const [copied,setCopied]=useState(false)
   useEffect(()=>{
     if(location.protocol==='file:')return
     const url=new URL(location.href)
+    if(mode!=='academy')url.searchParams.delete('lesson')
     if(mode==='base')url.searchParams.delete('module')
     else url.searchParams.set('module',manual?'manual':mode)
     window.history.replaceState(null,'',url)
     setCopied(false)
   },[mode,manual])
   async function shareModule(){
-    const url=location.origin+location.pathname+(mode==='base'?'':'?module='+(manual?'manual':mode))
+    const lesson=new URLSearchParams(location.search).get('lesson')
+    const url=location.origin+location.pathname+(mode==='base'?'':'?module='+(manual?'manual':mode))+(mode==='academy'&&(lesson==='lift'||lesson==='orbit'||lesson==='descent'||lesson==='cinema'||lesson==='brake'||lesson==='report')?'&lesson='+lesson:'')
     try{await navigator.clipboard.writeText(url);setCopied(true)}
     catch{window.prompt('复制模块链接',url)}
   }
@@ -189,6 +202,7 @@ function App(){
     try{localStorage.setItem(storageKey,JSON.stringify(next));setStored(true)}catch{setStored(false)}
   }
   function navigate(page:Mode) {
+    setOpenLesson(false)
     setManual(false)
     if(page==='flight'){launch();return}
     clearTrial(); setMode(page); setDialog(null)
@@ -239,13 +253,13 @@ function App(){
     <header><div className="wrap top">
       <Logo/>
       <nav aria-label="切换模块">{(Object.keys(pages) as (keyof typeof pages)[]).map(k=>
-        <button key={k} onClick={()=>navigate(k)} aria-pressed={k===mode&&!manual||k==='rocket'&&mode==='recovery'}><Icon k={k}/>{pages[k]}</button>
+        <button key={k} data-guide={k} onClick={()=>navigate(k)} aria-pressed={k===mode&&!manual||k==='rocket'&&mode==='recovery'}><Icon k={k}/>{pages[k]}</button>
       )}<button key="manual" onClick={enterManual} aria-pressed={manual}><Icon k="manual"/>手动试飞</button></nav>
       <button className="archive" onClick={()=>setDialog('archive')}><Icon k="archive"/>飞行档案{archive.length>0&&<b>{archive.length}</b>}</button>
     </div></header>
     <main className="wrap">
-      {mode==='rocket'||mode==='recovery'?<Rocket onSwitch={landing=>setMode(landing?'recovery':'rocket')} recovery={mode==='recovery'} back={()=>navigate('base')}/>:mode==='academy'?<LearningWorkshop key={home} {...{mode,mission,design,windSpeed:wind,primary,time,resetView:home,onNavigate:navigate,progress}}
-        onTrial={plane=>{resetAnswer();setDesign(plane);launch(undefined,plane);window.scrollTo(0,0)}} onProgress={setProgress} onAsk={()=>setDialog('mentor')} onApply={(plane,speed)=>{
+      {mode==='rocket'||mode==='recovery'?<Rocket onSwitch={landing=>setMode(landing?'recovery':'rocket')} recovery={mode==='recovery'} back={()=>navigate('base')}/>:mode==='academy'?<LearningWorkshop key={home} openLesson={openLesson} {...{mode,mission,design,windSpeed:wind,primary,time,resetView:home,onNavigate:navigate,progress}}
+        onTrial={plane=>{resetAnswer();setDesign(plane);launch(undefined,plane);window.scrollTo(0,0)}} onProgress={setProgress} onAsk={prompt=>{if(prompt)setQuestion(prompt);setDialog('mentor')}} onApply={(plane,speed)=>{
           resetAnswer()
           setDesign(constrain(plane,mission))
           setWind(speed)
@@ -339,9 +353,11 @@ function App(){
         </section>
       </div>
       <section className="mentor">
-        <img src={gull} alt=""/>
+        <Gull pose={manual?'fly':mode==='tower'?'tower':mode==='workshop'?'plan':mode==='tunnel'?'point':
+          inFlight?(final?(primary.passed?'cheer':'think'):'fly'):'wave'}/>
         <div className="message"><h2>小鸥 · 工程导师 <small>{enabled?'模型已配置':'本地计算'}</small></h2><p>{coachText}</p></div>
         <div className="mentor-actions">
+          {mode==='base'&&<button className="gull-replay" onClick={()=>setTour(true)}>小鸥导览</button>}
           <button className="secondary" onClick={()=>setDialog('mentor')}>问导师</button>
           {!inFlight&&<button className="contrast" onClick={()=>launch(plan.design)}><Icon k="compare"/>双机对照</button>}
         </div>
@@ -350,9 +366,10 @@ function App(){
       {inFlight&&!manual&&<Chart a={primary} b={comparison} time={time}/>}
       <footer><span>AEROLAB　/　云端造物局</span>{location.protocol!=='file:'&&<button className="share-module" onClick={shareModule}>{copied?'✓ 链接已复制':'复制当前模块链接'}</button>}<span>教学仿真 · 示例机型与模拟数据</span></footer>
     </main>
+    {tour&&<Guide close={finishGuide}/>}
     <dialog ref={modal} onCancel={()=>setDialog(null)} onClick={e=>{if(e.target===modal.current)setDialog(null)}}>
       <div className="dialog-body">
-        <div className="heading"><h2>{dialog==='archive'?'飞行档案':'小鸥 · 工程导师'}</h2><button aria-label="关闭" className="close" onClick={()=>setDialog(null)}>×</button></div>
+        <div className="heading"><h2 className="gull-chat">{dialog==='archive'?'飞行档案':<><Gull pose={busy?'think':answer?.proposal?'plan':answer?'teach':'wave'}/>小鸥 · 工程导师</>}</h2><button aria-label="关闭" className="close" onClick={()=>setDialog(null)}>×</button></div>
         {dialog==='archive'?<>
           <p className="target">{stored?'此浏览器保留最近 20 次试飞。':'浏览器不允许本地存储，本次记录只在当前页面保留，刷新后会丢失。'}</p>
           {!archive.length&&<p>完成一次试飞后，就可以在这里载入方案。</p>}

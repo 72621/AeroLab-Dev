@@ -1,22 +1,30 @@
+import {LearningReport} from './microflight/LearningReport'
+import {gate} from './microflight/lesson'
+import {dockAt,guessAt} from './microflight/orbit'
+import {stops} from './microflight/descent'
+import {Cinema} from './microflight/Cinema'
+import type {Film} from './microflight/records'
+import { FilmButton, FlightLesson } from './microflight/FlightLesson'
 import {Passport} from './Passport'
 import {LearningIsland} from '../scene/LearningIsland'
 import {Takeoff} from './TakeoffLesson'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { criticalAngle } from '../physics/flight'
 import { Coast } from '../scene/Coast'
 import { World } from '../scene/World'
 import type { ExhibitId } from '../scene/academyKit'
 import type { Design, SceneProps } from '../shared/types'
 import { explain, initialValue, lessons, metrics, sample, saveProgress, variables } from './lessons'
-import gull from './gull.svg'
+import { Gull } from './gull/Gull'
 import type { Lesson } from './lessons'
 import { compareReading } from './comparison'
 import './learning.css'
 
 type Props=SceneProps & {
+  openLesson:boolean
   onTrial:(plane:Design)=>void
   onApply:(plane:Design,wind:number)=>void
-  onAsk:()=>void
+  onAsk:(prompt?:string)=>void
   progress:ExhibitId[]
   onProgress:(list:ExhibitId[])=>void
 }
@@ -92,6 +100,30 @@ export function LearningWorkshop(props:Props){
     try{localStorage.setItem('aerolab-takeoff-v1','1')}catch{/* 保留本次课程进度 */}
   }
   const [index,setIndex]=useState(-1)
+  const linked=new URLSearchParams(location.search).get('lesson')
+  const [report,setReport]=useState(linked==='report')
+  const [hall,setHall]=useState(linked==='cinema'||linked==='brake'||linked==='report')
+  const [training,train]=useState(linked==='brake')
+  const [resume,setResume]=useState(0)
+  const [course,setCourse]=useState<Film>(linked==='orbit'||linked==='descent'?linked:'lift')
+  const [film,setFilm]=useState<'link'|'island'|'lab'|null>(()=>
+    props.openLesson || linked==='lift'||linked==='orbit'||linked==='descent'?'link':null)
+  useEffect(()=>{
+    if(location.protocol==='file:')return
+    const url=new URL(location.href)
+    if(film)url.searchParams.set('lesson',course)
+    else if(report)url.searchParams.set('lesson','report')
+    else if(hall)url.searchParams.set('lesson',training?'brake':'cinema')
+    else url.searchParams.delete('lesson')
+    window.history.replaceState(null,'',url)
+  },[film,course,hall,training,report])
+  function showFilm(from:'island'|'lab',id:Film='lift',time=0){
+    setReport(false)
+    setResume(time)
+    setCourse(id)
+    setFilm(from)
+    window.scrollTo(0,0)
+  }
   const [map,setMap]=useState(true)
   const [tour,setTour]=useState(false)
   const [answer,setAnswer]=useState<number>()
@@ -128,10 +160,27 @@ export function LearningWorkshop(props:Props){
     onProgress(next)
     saveProgress(next)
   }
+  const player=film&&<FlightLesson resume={resume} hall={()=>{setMap(true);setTour(false);setFilm(null);setHall(true);train(false);window.scrollTo(0,0)}} key={course} course={course} go={props.onNavigate}
+    swap={id=>showFilm('island',id)} autoStart={film!=='link'} ask={props.onAsk}
+    back={()=>{setFilm(null);setMap(true);setTour(false);setHall(false)}}
+    lab={()=>{setHall(false);setFilm(null);if(film!=='lab')choose(-1)}}/>
+  if(film&&film!=='lab')return player
+  if(report)return <LearningReport back={()=>{setReport(false);window.scrollTo(0,0)}} practice={activity=>{
+    if(activity==='landing'){props.onNavigate('recovery');window.scrollTo(0,0);return}
+    if(activity==='lift')showFilm('island','lift',gate)
+    else if(activity==='brake')showFilm('island','descent',stops[1])
+    else showFilm('island','orbit',activity==='guess'?guessAt:dockAt)
+  }}/>
+  if(!film&&hall)return <Cinema report={()=>{setReport(true);train(false);window.scrollTo(0,0)}} back={()=>{setHall(false);train(false)}} training={training} train={train}
+    recover={()=>props.onNavigate('recovery')} open={(id:Film,time)=>showFilm('island',id,time)}/>
   if(map&&!tour)return <section className="learning" aria-label="学习工坊">
     <div className="course-bar school-title">
       <h1><Book/>学习岛</h1>
-      <p>从「起飞原理」出发，动手做五个飞行实验。</p>
+      <div className="mf-route"><button className="hall-link" onClick={()=>setHall(true)}>★ 小鸥科学放映厅</button>
+        <FilmButton open={()=>showFilm('island')}/>
+        <button className="mf-practice" onClick={()=>showFilm('island','orbit')}>▶　没有空气，火箭靠什么飞？</button>
+        <button className="mf-practice" onClick={()=>showFilm('island','descent')}>▶　火箭为什么能稳稳地降落？</button>
+      </div>
       <Passport names={names} done={done} open={id=>choose(id-1)}/>
       <button className="tour-switch" onClick={()=>setTour(true)}>漫游展区</button>
       <button className="tour-switch" onClick={()=>props.onNavigate('base')}>返回基地</button>
@@ -139,7 +188,7 @@ export function LearningWorkshop(props:Props){
     <LearningIsland names={names} done={done} questions={['飞机为什么能起飞？',...lessons.map(l=>l.title)]} open={id=>choose(id-1)}/>
   </section>
   return <section className="learning" aria-label="学习工坊">
-    <div className="course-bar">
+    {!film&&<div className="course-bar">
       <h1><Book/>学习工坊</h1>
       <div className="course-list" role="group" aria-label="选择课程">
         <button aria-pressed={!tour&&index===-1} onClick={()=>choose(-1)}><span className={intro?'earned':''}>{intro?'✓':'导学'}</span>起飞原理</button>
@@ -151,10 +200,10 @@ export function LearningWorkshop(props:Props){
         <svg className="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17"/></svg>
         返回学习岛
       </button>
-    </div>
+    </div>}
     {tour?<div className="viewer tour">
       <World {...props} onLesson={id=>choose(lessons.findIndex(item=>item.id===id))}/>
-    </div>:index<0?<Takeoff award={award} earned={intro} {...{design,mission,windSpeed,onTrial:props.onTrial}} next={()=>choose(0)}/>:<div className="classroom">
+    </div>:index<0?<Takeoff player={player} film={()=>showFilm('lab')} award={award} earned={intro} {...{design,mission,windSpeed,onTrial:props.onTrial}} next={()=>choose(0)}/>:<div className="classroom">
       <section className="bench" aria-label="飞行实验台">
         <h2 className="compact-question">{lesson.title}</h2>
         <Coast design={data.plane} wind={data.wind}/>
@@ -176,10 +225,10 @@ export function LearningWorkshop(props:Props){
           </div>
         </div>
         <section className="mentor">
-          <img src={gull} alt=""/>
+          <Gull pose={correct?'cheer':answer!==undefined?'think':'teach'}/>
           <div className="message"><h2>为什么会这样？<small>小鸥 · 实验解读</small></h2>
             <p>{explain(lesson,data)}</p></div>
-          <button className="reset" onClick={props.onAsk}>问导师 ↗</button>
+          <button className="reset" onClick={()=>props.onAsk()}>问导师 ↗</button>
         </section>
       </section>
       <article className="notebook">
