@@ -14,7 +14,7 @@ function Fog() {
 
 export function Arrival({finish}:{finish:()=>void}) {
   useEffect(()=>{
-    const timer=window.setTimeout(finish,4600)
+    const timer=window.setTimeout(finish,6100)
     return ()=>window.clearTimeout(timer)
   },[finish])
   return <div className="arrival" onAnimationEnd={e=>{

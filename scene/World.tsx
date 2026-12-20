@@ -3,6 +3,7 @@ import type { MutableRefObject, PointerEvent } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import * as T from 'three'
 import type { Mode, SceneProps } from '../shared/types'
+import { deckY } from './blocks'
 import { criticalAngle } from '../physics/flight'
 import { Airstrip, Island, pins, WindTunnel, Workshop } from './Models'
 import { TowerScene } from './TowerScene'
@@ -29,13 +30,14 @@ const home:Record<Mode,View>={
 type RigProps = {
   mode:Mode
   rig:MutableRefObject<View>
+  stage:MutableRefObject<HTMLDivElement|null>
   arriving?:boolean
   closeUp?:boolean
   labels:MutableRefObject<(HTMLElement|null)[]>
   planes:Pose[]
   live?:boolean
 }
-function Rig({mode,rig,arriving,closeUp,labels,planes,live}:RigProps){
+function Rig({mode,rig,stage,arriving,closeUp,labels,planes,live}:RigProps){
   const target=useMemo(()=>new T.Vector3(),[])
   const pt=useMemo(()=>new T.Vector3(),[])
   const light=useRef<T.DirectionalLight>(null)
@@ -50,10 +52,10 @@ function Rig({mode,rig,arriving,closeUp,labels,planes,live}:RigProps){
     if(arriving&&mode==='base'){
       const now=performance.now()
       approachStart.current??=now
-      const height=1-T.MathUtils.smoothstep(now-approachStart.current,200,2950)
-      pitch+=height*.49
+      const height=1-T.MathUtils.smoothstep(now-approachStart.current,1250,4220)
+      pitch+=height*.83
       yaw-=height*.22
-      zoom*=1-height*.32
+      zoom*=1-height*.64
     }
     target.set(0,2,0)
     let scale=Math.min(w/76,h/45)*zoom
@@ -98,6 +100,13 @@ function Rig({mode,rig,arriving,closeUp,labels,planes,live}:RigProps){
     camera.lookAt(target)
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
+    if(mode==='base'&&arriving){
+      // 跟随镜头投影跑道上的接地点，让脚和地影在不同宽高比下对齐。
+      const viewer=stage.current?.parentElement
+      pt.set(-8,deckY,5.5).project(camera)
+      viewer?.style.setProperty('--ground-x',((pt.x+1)*50)+'%')
+      viewer?.style.setProperty('--ground-y',((1-pt.y)*50)+'%')
+    }
     if(mode==='base'&&!arriving){
       // 只在镜头或视口变化时重排。先读取所有尺寸，避免每帧强制布局。
       const next=[w,h,yaw,pitch,zoom,window.innerWidth]
@@ -229,7 +238,7 @@ export function World(props:SceneProps & {arriving?:boolean;tower?:TowerView;onL
         gl={{antialias:(mode==='academy'||mode==='tower')&&!live?.current,alpha:true,powerPreference:'high-performance'}}>
         {mode==='academy'
           ?<Academy {...props} onHit={setHit} onLesson={props.onLesson}/>
-          :<Rig arriving={props.arriving} key={mode} mode={mode} planes={planes} rig={rig} closeUp={props.tower?.closeUp} labels={labels} live={!!live?.current}/>}
+          :<Rig stage={el} arriving={props.arriving} key={mode} mode={mode} planes={planes} rig={rig} closeUp={props.tower?.closeUp} labels={labels} live={!!live?.current}/>}
         {mode==='base'&&<Island {...props}/>}
         {mode==='workshop'&&<Workshop {...props}/>}
         {mode==='tunnel'&&<WindTunnel {...props}/>}
