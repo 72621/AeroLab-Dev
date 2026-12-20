@@ -252,3 +252,85 @@
     gap: 3px;
   }
 }
+
+.part-list {
+  position: absolute;
+  top: 46px;
+  left: 10px;
+  display: grid;
+  gap: 5px;
+}
+.part-list button {
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: bold;
+  background: #082e49eb;
+  color: white;
+  border: 1px solid #79bbd9;
+  border-radius: 6px;
+  min-height: 38px;
+}
+.part-list button:hover {
+  border-color: #ffd054;
+}
+.space-lab .part-list button[aria-pressed='true'] {
+  color: #102f46;
+}
+.part-info small {
+  color: #94d8ed;
+  margin-left: 12px;
+}
+@media (max-width: 945px) {
+  .part-list {
+    top: 38px;
+    left: 6px;
+    gap: 4px;
+  }
+  .part-list button {
+    font-size: 11px;
+    padding: 3px;
+  }
+}
+
+.part-list button {
+  padding-inline: 8px;
+}
+.part-detail {
+  pointer-events: none;
+  position: absolute;
+  top: 46px;
+  right: 10px;
+  width: clamp(76px, 21%, 164px);
+  aspect-ratio: 1;
+  padding: 4px 4px 26px;
+  box-sizing: content-box;
+  color: #a6ebff;
+  background:
+    linear-gradient(#15395670 1px, transparent 1px), linear-gradient(90deg, #15395670 1px, transparent 1px),
+    #061c30ef;
+  background-size: 16px 16px;
+  border: 1px solid #53b4da;
+  border-radius: 9px;
+}
+.part-detail strong {
+  position: absolute;
+  bottom: 6px;
+  left: 0;
+  width: 100%;
+  text-align: center;
+  font-size: 13px;
+}
+@media (max-width: 600px) {
+  .part-list button {
+    padding-inline: 4px;
+  }
+  .part-detail {
+    top: 38px;
+    right: 6px;
+    width: 20%;
+  }
+  .part-detail strong {
+    font-size: 11px;
+  }
+}

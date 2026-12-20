@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import gull from '../ui/gull.svg'
 import { missions } from '../physics/flight'
 import { Recovery } from './Recovery'
-import { SpaceScene, facts, parts } from './SpaceScene'
+import { SpaceScene, PartDetail, facts, parts } from './SpaceScene'
 import { clamp, dt, fly, landingAt, landingTrace, liftoff, standard, type Plan, type Point } from './voyage'
 import { grade, type State } from './landing'
 import type { Scores } from './mission'
@@ -147,6 +147,11 @@ export function Expedition({
   const [mode, setMode] = useState(0)
   const [part, select] = useState(0)
   const [expanded, expand] = useState(false)
+  function inspectPart(i: number) {
+    select(i)
+    expand(true)
+    mute(false)
+  }
   const [target, setTarget] = useState('全程')
   const [auto, setAuto] = useState(true)
   const [prediction, predict] = useState('')
@@ -377,20 +382,26 @@ export function Expedition({
           shop={shop}
           expanded={expanded}
           part={part}
-          select={(i) => {
-            select(i)
-            expand(true)
-            mute(false)
-          }}
+          select={inspectPart}
           camera={camera}
           resetView={resetView}
           port={port}
           lower={lower}
         />
+        {shop && expanded && (
+          <div className="part-list" role="group" aria-label="从顶部到底部的火箭部件">
+            {[3, 4, 2, 1, 0].map((i) => (
+              <button key={i} aria-pressed={i === part} onClick={() => inspectPart(i)}>
+                {parts[i]}
+              </button>
+            ))}
+          </div>
+        )}
+        {shop && expanded && <PartDetail index={part} />}
         <div className="space-hud">
           <b>{stage}</b>
           {shop ? (
-            <span>360° 拖动环视 · 双指缩放平移</span>
+            <span>{expanded ? '点选部件听小鸥讲解 · 拖动环视' : '360° 拖动环视 · 双指缩放平移'}</span>
           ) : port ? (
             <>
               <span>高度 {port.y.toFixed(1)} m</span>
@@ -416,7 +427,7 @@ export function Expedition({
           {shop ? (
             <>
               <button onClick={() => resetCamera((v) => v + 1)}>复位视角</button>
-              <button aria-pressed={expanded} onClick={() => expand(!expanded)}>
+              <button aria-pressed={expanded} onClick={() => (expanded ? expand(false) : inspectPart(part))}>
                 {expanded ? '重新组装' : '拆解火箭'}
               </button>
             </>
@@ -435,8 +446,20 @@ export function Expedition({
           <div className="space-guide">
             <img src={gull} alt="小鸥" />
             <div>
-              <b>小鸥 · {shop ? '总装教员' : '飞行指挥'}</b>
-              <p>{hint}</p>
+              {shop && expanded ? (
+                <div className="part-info" role="status" aria-atomic="true">
+                  <b>
+                    {parts[part]} · {['起飞与回收', '连接与分离', '加速入轨', '保护载荷', '在轨工作'][part]}
+                  </b>
+                  <small>小鸥讲解</small>
+                  <p>{hint}</p>
+                </div>
+              ) : (
+                <>
+                  <b>小鸥 · {shop ? '总装教员' : '飞行指挥'}</b>
+                  <p>{hint}</p>
+                </>
+              )}
             </div>
           </div>
         )}
@@ -492,15 +515,7 @@ export function Expedition({
             </div>
             <label>
               查看部件{' '}
-              <select
-                aria-label="查看部件"
-                value={part}
-                onChange={(e) => {
-                  select(+e.target.value)
-                  expand(true)
-                  mute(false)
-                }}
-              >
+              <select aria-label="查看部件" value={part} onChange={(e) => inspectPart(+e.target.value)}>
                 {parts.map((v, i) => (
                   <option key={v} value={i}>
                     {v}
