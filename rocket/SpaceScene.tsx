@@ -14,11 +14,11 @@ const steel = '#284660',
   red = '#f34d28'
 export const parts = ['一级芯级', '级间段', '二级发动机', '整流罩', '卫星']
 export const facts = [
-  '起飞时一级推动整枚火箭。它必须留下一部分推进剂，才能在返回途中减速。',
-  '分离后，二级不必继续加速空的一级贮箱。两级刚分开时仍共享几乎相同的速度。',
-  '二级带着氧化剂，在真空也能工作。向后排出质量，箭体获得反向动量。',
-  '整流罩隔绝稠密大气中的气流和热量。空气足够稀薄后可抛弃以减轻质量。',
-  '卫星需要足够的横向速度，才能在持续自由落体时绕过地表。',
+  '一级芯级装着推进剂和发动机，起飞时托起整枚火箭。多留一点燃料，返回时就有更多余量减速。',
+  '这段短环连接两级，传递一级的推力。分离后，二级就不用再带着沉重的一级贮箱加速了。',
+  '二级发动机向后喷出高速燃气，帮卫星获得入轨所需的横向速度。二级自带氧化剂，在真空中也能点火。',
+  '最顶端的外壳包住卫星，保护它免受强气流和噪声冲击。飞到空气稀薄处就可以抛掉外壳，减轻负担。',
+  '金色小方块是这次运送的卫星。释放后它展开太阳能板供电，靠足够的横向速度绕行星持续自由落体。',
 ]
 
 export function core() {
@@ -36,30 +36,62 @@ export function core() {
     b(0, 4.6, 2.03, 1.7, 0.35, 0.1, red)
   })
 }
-function hardware() {
-  return [
-    core(),
+const builders = [
+  core,
+  () =>
     blocks((b) => {
       b(0, 0, 0, 4, 1.3, 4, steel)
       b(0, 0.45, 0, 4.05, 0.2, 4.05, amber)
     }),
+  () =>
     blocks((b) => {
       b(0, 0, 0, 2, 1, 2, steel)
       b(0, 1, 0, 3.8, 4, 3.8, white)
       b(0, 3.9, 0, 3.9, 0.65, 3.9, red)
       b(0, 2, 1.92, 1.7, 1, 0.1, '#27b3d4')
     }),
+  () =>
     blocks((b) => {
       b(0, 0, 0, 4.3, 3.1, 4.3, white)
       for (let i = 0; i < 5; i++) b(0, 3.1 + i * 0.6, 0, 4 - i * 0.82, 0.6, 4 - i * 0.82, i < 2 ? white : red)
       b(0, 0.2, 0, 4.35, 0.35, 4.35, amber)
     }),
+  () =>
     blocks((b) => {
       b(0, 0, 0, 2.5, 2.6, 2.5, amber)
       b(0, 0.4, 1.26, 1.5, 1.5, 0.2, steel)
       b(0, 2.6, 0, 1, 0.5, 1, white)
     }),
-  ]
+]
+const centers = [6.4, 0.65, 2.5, 3, 1.5]
+const pickHeights = [13.4, 2.6, 5.6, 6.6, 4]
+
+function DetailModel({ index }: { index: number }) {
+  const mesh = useMemo(() => builders[index](), [index])
+  const turn = useRef<Group>(null)
+  useFrame((_, dt) => {
+    if (turn.current) turn.current.rotation.y += dt * 0.45
+  })
+  return (
+    <group ref={turn} scale={[0.51, 1.08, 0.98, 0.9, 1.64][index]}>
+      <group position-y={-centers[index]}>
+        <Batch mesh={mesh} />
+      </group>
+    </group>
+  )
+}
+
+export function PartDetail({ index }: { index: number }) {
+  return (
+    <div className="part-detail" aria-hidden="true">
+      <Canvas dpr={1.5} camera={{ position: [4, 4, 12], fov: 34 }}>
+        <ambientLight intensity={1.6} />
+        <directionalLight position={[6, 9, 6]} intensity={2.3} />
+        <DetailModel index={index} />
+      </Canvas>
+      <strong>{parts[index]}</strong>
+    </div>
+  )
 }
 
 function Gull() {
@@ -169,7 +201,7 @@ export function SpaceScene({
   port,
   resetView,
 }: Props) {
-  const pieces = useMemo(hardware, [])
+  const pieces = useMemo(() => builders.map((build) => build()), [])
   const pad = useMemo(
     () =>
       blocks((b) => {
@@ -339,17 +371,28 @@ export function SpaceScene({
                         key={i}
                         position-y={y - (released && i === 2 ? (time - flight.insertion!) * 5 : 0)}
                         onClick={(e) => {
-                          if (shop) {
+                          if (shop && e.delta < 6) {
                             e.stopPropagation()
                             select(i)
                           }
                         }}
                       >
                         <Batch mesh={mesh} />
-                        {shop && expanded && part === i && (
-                          <mesh position-y={[6, 0.65, 2.5, 3, 1.5][i]}>
-                            <boxGeometry args={[4.7, [13, 1.6, 5.3, 6.6, 3.5][i], 4.7]} />
-                            <meshBasicMaterial color="#ffd451" wireframe />
+                        {spread && (
+                          <mesh position-y={centers[i]}>
+                            <boxGeometry args={[5, pickHeights[i], 5]} />
+                            <meshBasicMaterial
+                              color="#ffd451"
+                              transparent
+                              opacity={part === i ? 0.18 : 0}
+                              depthWrite={false}
+                            />
+                            {part === i && (
+                              <mesh>
+                                <boxGeometry args={[5, pickHeights[i], 5]} />
+                                <meshBasicMaterial color="#ffdc60" wireframe />
+                              </mesh>
+                            )}
                           </mesh>
                         )}
                         {i === 4 &&
