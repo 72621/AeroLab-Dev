@@ -1,4 +1,5 @@
 import { changes, labels, signed, type Launch, type Scores } from './mission'
+import { Expedition } from './Expedition'
 import { Recovery } from './Recovery'
 import { useEffect, useMemo, useState } from 'react'
 import './rocket.css'
@@ -11,6 +12,7 @@ type Phase = 'ready' | 'count' | 'play' | 'pause' | 'done'
 const emptyFrame: Frame = { t: 0, h: 0, v: 0, fuel: 0, lit: false }
 
 export function Rocket({ back, recovery = false, onSwitch }: { back: () => void; recovery?: boolean; onSwitch: (landing:boolean)=>void }) {
+  const [practice, setPractice] = useState(false)
   const [fuel, setFuel] = useState(250)
   const [payload, setPayload] = useState(100)
   const [thrust, setThrust] = useState(17)
@@ -85,6 +87,7 @@ export function Rocket({ back, recovery = false, onSwitch }: { back: () => void;
     setPhase(e.target.valueAsNumber === frames.length - 1 ? 'done' : 'pause')
   }
   if (recovery) return <Recovery launch={last} scores={scores} save={save} back={() => onSwitch(false)} />
+  if (!practice) return <Expedition back={back} practice={() => setPractice(true)} training={() => onSwitch(true)} />
   return (
     <div className="layout rk-root">
       <section className="viewer">
@@ -136,7 +139,8 @@ export function Rocket({ back, recovery = false, onSwitch }: { back: () => void;
 
       <section className="panel">
         <div className="heading">
-          <h1>火箭工坊</h1>
+          <h1>探空实验</h1>
+          <button className="reset" onClick={() => setPractice(false)}>完整任务</button>
           <button
             className="reset"
             onClick={() => {

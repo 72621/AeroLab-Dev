@@ -1,0 +1,254 @@
+.space-lab .viewer {
+  min-height: 540px;
+  position: sticky;
+  top: 12px;
+  height: clamp(540px, 78vh, 820px);
+  align-self: start;
+  width: 100%;
+}
+.space-render {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+.space-lab .panel {
+  gap: 12px;
+  line-height: 1.5;
+  font-size: 14px;
+}
+.space-lab .panel p,
+.space-guide p,
+.space-summary p {
+  margin: 4px 0;
+}
+.space-lab .panel small,
+.space-summary small {
+  font-size: 12px;
+  color: #486379;
+}
+.space-lab .panel select,
+.space-ask input {
+  border: 1px solid #77a9bd;
+  background: white;
+  border-radius: 7px;
+  padding: 7px;
+  color: #12344a;
+}
+.space-lab .panel select {
+  width: 65%;
+}
+.space-lab summary,
+.space-summary summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: #096687;
+}
+.space-row,
+.space-hud,
+.space-tools,
+.space-ask form {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.space-ask form {
+  margin: 8px 0;
+}
+.space-ask input {
+  flex: 1;
+  min-width: 100px;
+}
+.space-row button,
+.space-ask button,
+.space-tools button {
+  color: #102f46;
+  background: #f1f9fb;
+  border: 1px solid #83adbc;
+  border-radius: 7px;
+  font-weight: 700;
+  flex: auto;
+  padding: 6px 7px;
+  min-height: 36px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.space-lab button[aria-pressed='true'] {
+  background: #ffce46;
+  border-color: #112f49;
+  box-shadow: 0 2px #112f49;
+}
+.space-lab button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.space-hud,
+.space-tools,
+.space-guide,
+.space-count {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+}
+.space-hud {
+  top: 14px;
+  pointer-events: none;
+  color: white;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+.space-hud > * {
+  background: #082e49e8;
+  border-radius: 5px;
+  padding: 6px 9px;
+}
+.space-hud b,
+.space-guide b {
+  color: #ffd054;
+}
+.space-tools {
+  bottom: 14px;
+  justify-content: center;
+}
+.space-tools button {
+  flex: 0 1 auto;
+  box-shadow: 0 2px #153b54;
+}
+.space-guide {
+  bottom: 64px;
+  margin: auto;
+  max-width: 490px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  background: #092942ed;
+  color: white;
+  border-radius: 10px;
+  line-height: 1.5;
+  font-size: 14px;
+  pointer-events: none;
+}
+.space-guide img {
+  width: 46px;
+}
+.space-summary {
+  padding: 10px 12px;
+  background: #e6f5f6;
+  border-radius: 8px;
+  color: #143950;
+}
+.space-count {
+  top: 32%;
+  font-size: 84px;
+  text-align: center;
+  color: white;
+  font-weight: 900;
+  text-shadow: 0 5px #122e44;
+  pointer-events: none;
+}
+.space-charts div {
+  display: grid;
+  grid-template-columns: 42px 1fr 52px;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+  color: #116884;
+}
+.space-charts svg {
+  width: 100%;
+  background: #edf7fa;
+  border-bottom: 1px solid #b4d6e0;
+}
+@media (max-width: 945px) {
+  .space-lab .viewer {
+    position: relative;
+    top: auto;
+    min-height: 0;
+    height: clamp(400px, 57svh, 530px);
+  }
+  .space-guide {
+    font-size: 12px;
+    line-height: 1.35;
+    padding: 7px;
+    gap: 7px;
+    bottom: 53px;
+  }
+  .space-guide img {
+    width: 32px;
+  }
+  .space-tools,
+  .space-hud,
+  .space-guide {
+    left: 6px;
+    right: 6px;
+  }
+  .space-tools {
+    bottom: 8px;
+    gap: 4px;
+  }
+  .space-tools button {
+    font-size: 12px;
+    padding: 5px;
+  }
+  .space-hud {
+    top: 6px;
+    font-size: 11px;
+    gap: 3px;
+  }
+  .space-hud > * {
+    padding: 5px;
+  }
+}
+
+.space-lab .guided .space-render {
+  bottom: 150px;
+}
+.space-lab .viewer {
+  background: #10354d;
+}
+.space-lab .space-guide {
+  bottom: 56px;
+  max-width: 570px;
+  padding: 5px 10px;
+  background: transparent;
+}
+.space-lab .viewer:not(.guided) .space-render {
+  bottom: 64px;
+}
+@media (max-width: 945px) {
+  .space-lab .guided .space-render {
+    bottom: 133px;
+  }
+  .space-lab .space-guide {
+    bottom: 49px;
+  }
+}
+
+.space-stick {
+  display: none;
+}
+@media (pointer: coarse), (max-width: 600px) {
+  .space-stick {
+    display: flex;
+    background: #123750;
+    padding: 4px 10px;
+  }
+  .space-stick button {
+    touch-action: none;
+    user-select: none;
+    width: 100%;
+    min-height: 40px;
+    color: white;
+    background: #1b6079;
+    border: 1px solid #72bccc;
+    border-radius: 20px;
+  }
+}
+
+@media (max-width: 560px) {
+  body:has(.space-lab, .return-game, .rk-root) .top nav {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 3px;
+  }
+}
