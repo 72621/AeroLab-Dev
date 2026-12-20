@@ -68,3 +68,23 @@ test('小鸥 · 长按后一次快速拖到边缘也触发反弹，停住后松�
   assert.ok(hit&&hit.outgoing.x<0&&hit.outgoing.y<0)
   assert.deepEqual(velocity(trail,{x:346,y:128,t:1100}),{x:0,y:0})
 })
+
+test('小鸥 · 从画面中间快速抛向任意边框，滑行撞墙后都弹回场内',()=>{
+  const mid={x:180,y:400}
+  const flings=[{v:{x:2000,y:80}},{v:{x:-2000,y:80}},{v:{x:80,y:2000}},{v:{x:80,y:-2000}}]
+  for(const {v} of flings){
+    let at={...mid},vel={...v},hit=false,guard=0
+    while(!hit&&++guard<1000){
+      const seg=glide(at,vel,.05,b)
+      at=seg.at;vel=seg.v;hit=seg.hit
+    }
+    assert.ok(hit,`应滑到边框: ${JSON.stringify(v)}`)
+    // 撞墙后速度已朝场内（弹性反射），从墙上位置按衰减回弹继续
+    const wall={
+      x:vel.x!==v.x?(v.x<0?6:b.w-b.size-6):at.x,
+      y:vel.y!==v.y?(v.y<0?6:b.h-b.size-6):at.y,
+    }
+    const rest=rebound(wall,vel,.5,b)
+    assert.deepEqual(inside(rest.at,b),rest.at,'回弹后留在场界内')
+  }
+})

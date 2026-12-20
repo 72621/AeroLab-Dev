@@ -1,5 +1,5 @@
 // 小鸥拖拽物理：速度采样窗口、边缘碰撞回弹、松手滑行。
-// 与 ui/gull/MapGull.tsx 配合；全部函数与帧率无关（内部按固定子步长积分）。
+// 与 ui/gull/MapGull.tsx 配合；全部函数与帧率无关（内部按解析指数积分）。
 
 export type Vec={x:number;y:number}
 export type Box={w:number;h:number;size:number}
@@ -7,7 +7,7 @@ export type Hit={at:Vec;outgoing:Vec}
 
 const RESTITUTION=.78 // 撞墙反弹恢复系数（仅反弹方向分量）
 const DRAG=4          // 速度指数衰减系数（1/秒），回弹与滑行共用
-const MIN_BUMP=380    // 低于该速度（px/s）视为慢拖，不触发碰撞/回弹
+export const MIN_BUMP=380  // 低于该速度（px/s）视为慢拖，不触发碰撞/回弹
 const MAX_GAP_MS=150  // velocity 采样时效：距松手超过该时长视为已停住
 const STEP=1/240      // 固定子步长（秒），保证任意帧率结果一致
 const MAX_SPEED=2400  // 速度采样上限
