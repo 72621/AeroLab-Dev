@@ -132,3 +132,41 @@ export function mentorApi(config:Config): RequestListener {
     }catch{reply(502,{error:'模型服务暂不可用'})}
   }
 }
+
+// 小鸥自由对话：与导师端点共用同一后端密钥，不做意图解析，直接多轮问答。
+export function gullChatApi(config:Config):RequestListener{
+  const backend=resolveBackend(config)
+  return async(req,res)=>{
+    const reply=(code:number,body:unknown)=>{
+      res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'})
+      res.end(JSON.stringify(body))
+    }
+    if(req.method==='GET')return reply(200,{enabled:!!backend})
+    if(!backend)return reply(503,{enabled:false})
+    if(req.method!=='POST'||!req.headers['content-type']?.startsWith('application/json')||
+      (req.headers.origin&&req.headers.origin!=='http://'+req.headers.host))return reply(403,{})
+    try{
+      let payload=''
+      req.setEncoding('utf8')
+      for await(const chunk of req){payload+=chunk;if(payload.length>40000)return reply(413,{})}
+      const data=JSON.parse(payload)
+      const messages=data?.messages
+      const mode=typeof data?.mode==='string'?data.mode.slice(0,20):''
+      if(!Array.isArray(messages)||messages.length<1||messages.length>20||
+        messages.some((t:unknown)=>!t||(t as{role?:unknown}).role!=='user'&&(t as{role?:unknown}).role!=='assistant'||
+          typeof (t as{content?:unknown}).content!=='string'||!(t as{content:string}).content.trim()||
+          (t as{content:string}).content.length>2000))return reply(400,{})
+      const system='你是云端造物局的航空助手小鸥，一只活泼的小海鸥。用简体中文和用户自由聊天：航空知识、AeroLab 玩法、飞机改装思路或轻松闲聊都行；回答简洁，一般不超过 300 字；用纯文本，不用 Markdown。教学设定（如临界迎角 14°）与真实航空要区分开，不提供真实飞行操作指导。'+(mode?'用户当前在「'+mode+'」页面。':'')
+      const signal=AbortSignal.timeout(config.timeoutMs??20000)
+      const r=await fetch(backend.url,{method:'POST',redirect:'error',signal,
+        headers:{Authorization:'Bearer '+backend.key,'Content-Type':'application/json'},
+        body:JSON.stringify({model:backend.model,messages:[{role:'system',content:system},...messages],
+          ...(backend.url===deepseekUrl?{thinking:{type:'disabled'}}:{})})})
+      if(!r.ok)throw new Error('backend')
+      const choice=(await r.json()).choices?.[0]?.message
+      const text=choice?.content?.trim()
+      if(!text||text.length>2000)throw new Error('empty reply')
+      reply(200,{reply:text,source:'模型'})
+    }catch{reply(502,{error:'模型服务暂不可用'})}
+  }
+}
