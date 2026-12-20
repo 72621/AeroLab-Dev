@@ -62,6 +62,7 @@ main.ocean {position:fixed; inset:0; margin:0; overflow:hidden; isolation:isolat
   width:var(--pet-size);height:var(--pet-size);z-index:5;user-select:none
 }
 .map-gull .pet {position:relative;width:100%;height:100%;touch-action:none;cursor:grab;overflow:visible;-webkit-tap-highlight-color:transparent}
+.map-gull .pet svg {pointer-events:none}
 .map-gull .pet:active {cursor:grabbing;transform:none}
 .map-gull .pixel-gull {width:100%;height:100%;filter:drop-shadow(0 3px 0 #10385433)}
 .map-gull.facing-left .pixel-gull {transform:scaleX(-1)}
@@ -116,3 +117,41 @@ main.ocean {position:fixed; inset:0; margin:0; overflow:hidden; isolation:isolat
 
 .tour-pass:not(.welcome) .tour-art {aspect-ratio:auto;height:70px}
 .tour-pass:not(.welcome) .pixel-gull {width:66px}
+
+/* 撞到边缘时，小鸥摇头，头顶的三颗星沿椭圆依次绕行。 */
+.map-gull .pose-dizzy {animation:gull-wobble .62s ease-in-out 4;transform-origin:50% 78%}
+.pose-dizzy .gull-spiral {transform-origin:18.5px 16px;animation:gull-spin .55s steps(4) infinite}
+.map-gull .gull-stars {position:absolute;inset:-13% 0 auto;height:32%;pointer-events:none}
+.gull-stars svg {position:absolute;left:39%;top:0;width:22%;filter:drop-shadow(0 2px #18375288);animation:star-ring 1.3s linear infinite}
+.gull-stars svg:nth-child(2){animation-delay:-.43s}
+.gull-stars svg:nth-child(3){animation-delay:-.86s}
+@keyframes gull-spin {to{transform:rotate(360deg)}}
+@keyframes gull-wobble {
+  0%,100%{transform:rotate(-12deg) translateY(-3%)}
+  50%{transform:rotate(12deg) translateY(1%)}
+}
+@keyframes star-ring {
+  0%,100%{transform:translate(-165%,0) scale(.85)}
+  12.5%{transform:translate(-116%,-27%) scale(.75)}
+  25%{transform:translate(0,-38%) scale(.7)}
+  37.5%{transform:translate(116%,-27%) scale(.75)}
+  50%{transform:translate(165%,0) scale(.85)}
+  62.5%{transform:translate(116%,27%)}
+  75%{transform:translate(0,38%) scale(1.12)}
+  87.5%{transform:translate(-116%,27%)}
+}
+.map-gull .pose-nap {animation:gull-nap 2.2s ease infinite}
+@keyframes gull-nap {0%,100%{transform:scaleY(.87) rotate(6deg)}50%{transform:scaleY(.93) rotate(3deg)}}
+.gull-zzz {position:absolute;right:10%;top:0;color:white;font:bold 20px monospace;text-shadow:1px 2px 0 var(--ink);animation:snooze 2s ease-out infinite}
+.facing-left .gull-zzz {right:auto;left:10%}
+@keyframes snooze {0%{opacity:0}35%{opacity:1}100%{opacity:0;transform:translate(8px,-22px)}}
+@media(prefers-reduced-motion:reduce){
+  .gull-stars svg:first-child {left:14%}
+  .gull-stars svg:last-child {left:64%}
+}
+
+.gull-trail {position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:4}
+.gull-trail i {position:absolute;translate:-50% -50%;width:10px;height:10px;background:#fff8ce;box-shadow:0 0 6px #ffb52b99}
+.gull-trail i.ice {width:7px;height:7px;background:#84f5ff;box-shadow:0 0 6px #095f96}
+.gull-trail i.star {width:17px;height:17px;background:#ffcf43;clip-path:polygon(36% 0,64% 0,64% 34%,100% 34%,100% 66%,64% 66%,64% 100%,36% 100%,36% 66%,0 66%,0 34%,36% 34%)}
+@media(prefers-reduced-motion:reduce){.gull-trail{display:none}}
