@@ -262,7 +262,7 @@ export function Rocket({ back, recovery = false, onSwitch }: { back: () => void;
         </button>
         <div className="buttons">
           <button className="secondary" onClick={back}>
-            返回基地
+            返回地图
           </button>
           <button
             className="primary"

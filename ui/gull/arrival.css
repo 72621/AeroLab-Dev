@@ -17,7 +17,7 @@
 .arrival .landed {animation:stand 5.6s steps(1) both;visibility:hidden}
 .arrival .incoming :is(.gull-wing-right,.gull-wing-left) {transform-origin:28px 30px; animation:wingbeat .38s ease-in-out infinite alternate}
 .arrival .incoming .gull-wing-left {transform-origin:13px 30px;animation-name:wingbeat-left}
-.viewer.arriving :is(.pin,.camera-tools,.hud,.gesture) {visibility:hidden!important}
+.island-map.arriving :is(.pin,.plain-pin,.camera-tools) {visibility:hidden!important}
 @keyframes wingbeat {from{rotate:-18deg}to{rotate:32deg}}
 @keyframes wingbeat-left {from{rotate:18deg}to{rotate:-32deg}}
 @keyframes fold {78%{visibility:hidden}100%{visibility:hidden}}
