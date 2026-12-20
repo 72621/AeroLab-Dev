@@ -1,3 +1,5 @@
+import { Workshop, Cosmos, Planet, Port } from './Environment'
+import type { State } from './landing'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
@@ -60,41 +62,6 @@ function hardware() {
   ]
 }
 
-function hangar() {
-  return blocks((b) => {
-    b(0, -1, 0, 100, 1, 90, '#82a8b4')
-    for (let i = -8; i <= 8; i++) {
-      b(i * 5, 0, 0, 0.06, 0.03, 80, '#bcd6da')
-      b(0, 0, i * 5, 95, 0.03, 0.06, '#bcd6da')
-    }
-    b(0, 0, 0, 15, 0.4, 10, steel)
-    for (let i = -6; i <= 6; i++) b(i, 0.4, 4.5, 0.54, 0.03, 0.7, amber)
-    for (const side of [-1, 1]) {
-      const x = side * 19
-      b(x, 0, -5, 16, 34, 1, '#437c93')
-      b(x, 0, -4.4, 16, 4, 0.3, steel)
-      for (let i = 0; i < 5; i++) {
-        b(x, 6 + i * 5, -4.4, 15, 2.8, 0.3, '#8ddbe6')
-        b(x, 9 + i * 5, -4.1, 16, 0.35, 0.6, white)
-      }
-      for (const offset of [-7, 0, 7]) b(x + offset, 0, -4, 0.65, 34, 1, steel)
-      b(side * 9, 0, -2, 0.7, 28, 1, steel)
-      for (let i = 0; i < 6; i++) {
-        b(side * 9, 2 + i * 4, -2, 3.4, 0.5, 3, amber)
-        b(side * 9, 2.5 + i * 4, -1, 0.3, 3.9, 0.3, white, side * (i % 2 ? 0.6 : -0.6))
-      }
-      for (let i = 0; i < 4; i++)
-        b(side * (12 + i * 3), 0, 2 - i, 2.8, 2 + (i % 2), 3, i % 2 ? amber : '#267597')
-    }
-    b(0, 27, -6, 52, 1.6, 3, amber)
-    b(0, 26.9, -4.4, 52, 0.35, 0.4, steel)
-    b(-6, 22, 0, 0.15, 5, 0.15, steel)
-    b(-6, 21, 0, 1, 1, 1, amber)
-    for (let i = 0; i < 18; i++) b(i * 4 - 36, 0, -36, 6, 3 + ((i * 7) % 9), 6, '#6eabb0')
-    b(0, 0, -21, 22, 0.1, 24, '#3caac1')
-  })
-}
-
 function Gull() {
   const bird = useRef<Group>(null)
   const mesh = useMemo(
@@ -124,15 +91,17 @@ function Gull() {
   )
 }
 
-function Camera({ mode }: { mode: string }) {
+function Camera({ mode, shop }: { mode: string; shop: boolean }) {
   const { camera, gl } = useThree()
   useEffect(() => {
     camera.position.set(
-      ...((mode === '箭载' ? [4, 16, 12] : mode === '远景' ? [24, -7, 46] : [12, 4, 46]) as [
-        number,
-        number,
-        number,
-      ]),
+      ...((shop
+        ? [22, 14, 42]
+        : mode === '箭载'
+          ? [4, 16, 12]
+          : mode === '远景'
+            ? [24, -7, 46]
+            : [12, 10, 46]) as [number, number, number]),
     )
     camera.lookAt(0, 0, 0)
     const controls = new OrbitControls(camera, gl.domElement)
@@ -140,39 +109,13 @@ function Camera({ mode }: { mode: string }) {
     controls.minDistance = 12
     controls.maxDistance = 80
     controls.minPolarAngle = 0.32
-    controls.maxPolarAngle = 1.94
+    controls.maxPolarAngle = shop ? Math.PI / 2 : 1.94
+    controls.enablePan = shop
+    controls.maxDistance = shop ? 94 : 80
     controls.update()
     return () => controls.dispose()
-  }, [mode, camera, gl])
+  }, [mode, camera, gl, shop])
   return null
-}
-
-function Continents({ size }: { size: number }) {
-  const tiles = useMemo(
-    () =>
-      blocks((b) => {
-        for (let i = -14; i <= 14; i++)
-          for (let j = 0; j < 62; j++) {
-            const lat = i * 0.1,
-              lon = (j * 2 * Math.PI) / 62
-            const noise =
-              Math.sin(lon * 3 + lat * 2) + Math.cos(lat * 6 - lon) + 0.5 * Math.sin(lon * 8 + lat * 9)
-            if (noise < 0.65 && Math.abs(i) < 12) continue
-            const r = size * Math.cos(lat)
-            b(
-              r * Math.sin(lon),
-              size * Math.sin(lat) - size * 0.04,
-              r * Math.cos(lon),
-              size * 0.095,
-              size * 0.1,
-              size * 0.095,
-              Math.abs(i) >= 12 ? '#e1fafa' : noise > 1.6 ? '#309f87' : '#78bc81',
-            )
-          }
-      }),
-    [size],
-  )
-  return <Batch mesh={tiles} />
 }
 
 function Globe({ flight, time }: { flight: Journey; time: number }) {
@@ -194,11 +137,7 @@ function Globe({ flight, time }: { flight: Journey; time: number }) {
   )
   return (
     <group rotation-x={0.32} scale={0.77}>
-      <mesh>
-        <sphereGeometry args={[11.9, 36, 24]} />
-        <meshStandardMaterial color="#1379bc" flatShading />
-      </mesh>
-      <Continents size={11.5} />
+      <Planet size={11.9} />
       <Batch mesh={tracks} />
     </group>
   )
@@ -213,19 +152,24 @@ type Props = {
   part: number
   select: (i: number) => void
   camera: string
+  port?: State
+  resetView: number
   lower: boolean
 }
-export function SpaceScene({ flight, frame, time, shop, expanded, part, select, camera, lower }: Props) {
+export function SpaceScene({
+  flight,
+  frame,
+  time,
+  shop,
+  expanded,
+  part,
+  select,
+  camera,
+  lower,
+  port,
+  resetView,
+}: Props) {
   const pieces = useMemo(hardware, [])
-  const hall = useMemo(hangar, [])
-  const stars = useMemo(
-    () =>
-      blocks((b) => {
-        for (let i = 0; i < 230; i++)
-          b(((i * 83) % 173) - 86, ((i * 73) % 137) - 68, -52, 0.18, 0.18, 0.18, white)
-      }),
-    [],
-  )
   const pad = useMemo(
     () =>
       blocks((b) => {
@@ -245,12 +189,22 @@ export function SpaceScene({ flight, frame, time, shop, expanded, part, select, 
   const released = separated && !lower && time >= (flight.insertion ?? Infinity)
   const spread = shop && expanded
   const space = clamp(frame.h / 90)
-  const scale = spread ? 0.62 : separated ? 0.85 + 0.45 * clamp(since / 5) : 0.85
+  const scale = spread
+    ? 0.62
+    : separated
+      ? 0.85 + 0.45 * clamp(since / 5) - (lower ? 0.48 * clamp(1 - frame.h / 18) : 0)
+      : 0.85
   const focus = separated ? 12 + ((lower ? 6 : released ? 20 : 17) - 12) * clamp(since / 3) : spread ? 19 : 12
   const offsets = [0, 12.8, 14.1, 19.1, 19.1]
-  const sky = camera === '轨迹' ? 1 : space
+  const sky = camera === '轨迹' && !port ? 1 : space
+  const legs = port ? clamp((34 - port.y) / 17) : 0
+  const descent = lower && frame.h < 18 && frame.up < 0
+  const approach = descent ? clamp(1 - frame.h / 18) : 0
   return (
-    <div className="space-render" style={{ background: 'linear-gradient(#63c6ec,#ffedbf)' }}>
+    <div
+      className="space-render"
+      style={{ background: shop ? '#0d1d33' : 'linear-gradient(#63c6ec,#ffedbf)' }}
+    >
       <div
         style={{
           position: 'absolute',
@@ -260,31 +214,23 @@ export function SpaceScene({ flight, frame, time, shop, expanded, part, select, 
         }}
       />
       <Canvas dpr={[1, 1.5]} camera={{ fov: 40, near: 0.1, far: 400 }} gl={{ antialias: false }}>
-        <Camera mode={camera} />
+        <Camera key={resetView} mode={port ? '跟随' : camera} shop={shop} />
         <hemisphereLight args={['#fffaf1', '#aacce8', 1.65]} />
         <directionalLight position={[-14, 25, 16]} intensity={2.3} />
-        {sky > 0.35 && <Batch mesh={stars} />}
-        {camera === '轨迹' ? (
+        {sky > 0 && <Cosmos angle={frame.angle} fade={sky} />}
+        {camera === '轨迹' && !port ? (
           <Globe flight={flight} time={time} />
         ) : (
           <>
-            {!shop && frame.h > 1 && (
-              <group position={[0, -86 - space * 4, -22]} rotation={[1.15, frame.angle, 0.24]}>
-                <mesh>
-                  <sphereGeometry args={[78, 64, 36]} />
-                  <meshStandardMaterial color="#238ccd" flatShading />
-                </mesh>
-                <Continents size={75.5} />
-                <mesh>
-                  <sphereGeometry args={[79, 64, 36]} />
-                  <meshBasicMaterial color="#76edff" transparent opacity={0.22} />
-                </mesh>
+            {!shop && frame.h > 30 && (
+              <group position={[0, -88 - (1 - space) ** 2 * 190, -24]} rotation={[1.15, frame.angle, 0.24]}>
+                <Planet size={78} />
               </group>
             )}
             <group scale={scale}>
               {shop ? (
                 <group position-y={-focus}>
-                  <Batch mesh={hall} />
+                  <Workshop />
                   <Gull />
                 </group>
               ) : (
@@ -331,7 +277,15 @@ export function SpaceScene({ flight, frame, time, shop, expanded, part, select, 
                     <meshBasicMaterial color="#fffef3" transparent opacity={0.8} />
                   </mesh>
                 ))}
-              <group rotation-z={released ? -0.22 : -frame.pitch}>
+              {descent && (
+                <group position-y={-focus + 0.45 + 6 * approach * clamp((port?.y ?? 86) / 86)}>
+                  <Port state={port ?? flight.entry} height={port ? port.y * 0.21 : 18.06 + frame.h * 2} />
+                </group>
+              )}
+              <group
+                position-y={6 * approach * clamp((port?.y ?? 86) / 86)}
+                rotation-z={port ? (-port.angle * Math.PI) / 180 : released ? -0.22 : -frame.pitch}
+              >
                 <group position-y={-focus + 0.45}>
                   {lower &&
                     frame.up < 0 &&
@@ -360,6 +314,19 @@ export function SpaceScene({ flight, frame, time, shop, expanded, part, select, 
                         <boxGeometry args={[2, 5, 4]} />
                         <meshLambertMaterial color={white} />
                       </mesh>
+                    ))}
+                  {legs > 0 &&
+                    [-1, 1].map((k) => (
+                      <group key={k} position={[k * 1.85, 3.75, 0]} rotation-z={k * (0.12 + legs * 0.65)}>
+                        <mesh position-y={-2.6}>
+                          <boxGeometry args={[0.36, 5.2, 0.45]} />
+                          <meshStandardMaterial color={steel} />
+                        </mesh>
+                        <mesh position-y={-5.2}>
+                          <boxGeometry args={[1.3, 0.36, 1]} />
+                          <meshStandardMaterial color={amber} />
+                        </mesh>
+                      </group>
                     ))}
                   {pieces.map((mesh, i) => {
                     if (separated && (lower ? i > 1 : i < 2 && since > 5)) return null
@@ -410,17 +377,20 @@ export function SpaceScene({ flight, frame, time, shop, expanded, part, select, 
                     )
                   })}
                   {!shop &&
-                    (frame.lit || (!separated && time >= -1.5)) &&
+                    (port ? port.power > 0 : frame.lit || (!separated && time >= -1.5)) &&
                     !released &&
                     ['#ff6322', '#ffc344', '#fffdd2'].map((color, i) => {
                       const length =
                         (!separated ? clamp((time + 1.5) / 1.5) : 1) *
+                        (port ? port.power : 1) *
                         (6 - i * 1.6) *
                         (1 + 0.1 * Math.sin(time * 16))
                       return (
                         <mesh key={color} position={[0, (separated && !lower ? 14.1 : 0) - length / 2, 0]}>
                           <boxGeometry args={[1 + i * 0.7, length, 1 + i * 0.7]} />
-                          <meshBasicMaterial color={color} />
+                          <meshBasicMaterial
+                            color={space > 0.55 ? ['#0089ff', '#5deaff', '#ffffff'][i] : color}
+                          />
                         </mesh>
                       )
                     })}

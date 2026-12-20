@@ -39,3 +39,15 @@ test('全参数范围一级可交接，燃料守恒，任务有不同结果', ()
       }
   assert.equal(outcomes.size, 2)
 })
+
+import { landingAt, landingTrace } from '../rocket/voyage'
+test('全程演示从同一交接帧连续播到实际触地，拖回可重复检查', () => {
+  const { entry } = fly(standard)
+  const frames = landingTrace(entry)
+  const last = frames[frames.length - 1]
+  assert.equal(landingAt(frames, 0), entry)
+  assert.equal(last.y, 0)
+  assert.equal(landingAt(frames, last.t + 2), last)
+  assert.equal(landingAt(frames, 1), frames[120])
+  assert.equal(grade(last).label, '完美着陆')
+})
