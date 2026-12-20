@@ -31,18 +31,18 @@ function livePose(engine: Engine): Pose {
 // 重置/换机型时原地同步字段，之后 RAF 循环继续逐帧改写同一对象。
 function syncPose(pose: Pose, engine: Engine): void {
   const f = engine.flight()
-  const s = f.samples.length ? f.samples[f.samples.length - 1] : f.end
+  const st = engine.state
   pose.flight = f
   const sp = pose.sample
-  sp.t = s.t
-  sp.x = s.x
-  sp.height = s.height
-  sp.speed = s.speed
-  sp.lift = s.lift
-  sp.energy = s.energy
-  pose.y = s.height + deckY
+  sp.t = st.t
+  sp.x = st.x
+  sp.height = st.height
+  sp.speed = st.airspeed
+  sp.lift = st.lift
+  sp.energy = st.energy
+  pose.y = st.height + deckY
   pose.pitch = 0
-  pose.rotor = s.t * (10 + f.design.power * .062)
+  pose.rotor = st.t * (10 + f.design.power * .062)
 }
 
 export default function ManualFlight({ mission, design, wind = 0 }: { mission: Mission; design: Design; wind?: number }) {
@@ -96,14 +96,14 @@ export default function ManualFlight({ mission, design, wind = 0 }: { mission: M
       if (pose) {
         const f = eng.flight()
         pose.flight = f
-        const latest = f.samples.length ? f.samples[f.samples.length - 1] : f.end
         const sp = pose.sample
-        sp.t = latest.t
-        sp.x = latest.x
-        sp.height = latest.height
-        sp.speed = latest.speed
-        sp.lift = latest.lift
-        sp.energy = latest.energy
+        // 手动模式逐帧喂连续状态（而非 0.1s 采样），否则飞机/相机/标签 10Hz 跳步。
+        sp.t = s.t
+        sp.x = s.x
+        sp.height = s.height
+        sp.speed = s.airspeed
+        sp.lift = s.lift
+        sp.energy = s.energy
         pose.y = s.height + deckY
         // 与 scene/tracking.ts 同款公式：α 随杆量实时变俯仰。
         pose.pitch = Math.min(0.24, s.alpha * Math.PI / 180 * .85 + s.height * .08)
