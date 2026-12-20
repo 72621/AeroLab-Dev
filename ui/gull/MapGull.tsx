@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { PointerEvent, MouseEvent } from 'react'
 import { Gull, type Pose } from './Gull'
-import { collision, inside, rebound, velocity, type Vec } from './motion'
+import { collision, glide, inside, MIN_BUMP, rebound, velocity, type Vec } from './motion'
 import { firstVisit, rememberVisit } from './tour'
 
 type Props={
   mentor:()=>void
+  chat:()=>void
   archive:()=>void
   tour:()=>void
   reset:()=>void
@@ -24,7 +25,7 @@ const moods:Pose[]=['rest','wave','rest','think','rest','fly','rest','plan']
 type Point={x:number;y:number}
 const reactions:Record<string,Pose>={workshop:'plan',tunnel:'point',flight:'fly',tower:'tower',rocket:'space',recovery:'space',academy:'teach'}
 const greeting='我是小鸥，点我一起探索晴空岛！'
-export function MapGull({mentor,archive,tour,reset,labels,toggleLabels,count,hint}:Props){
+export function MapGull({mentor,chat,archive,tour,reset,labels,toggleLabels,count,hint}:Props){
   const root=useRef<HTMLDivElement>(null)
   const bird=useRef<HTMLButtonElement>(null)
   const menu=useRef<HTMLDivElement>(null)
@@ -135,8 +136,41 @@ const reboundRef=useRef<number>(0)
     const last=d.trail[d.trail.length-1]
     const v=velocity(d.trail,release??{x:last.x,y:last.y,t:last.t})
     const size=root.current?.offsetWidth??90
-    const hit=collision(position,v,{w:window.innerWidth,h:window.innerHeight,size})
-    if(hit)animateRebound(hit.at,hit.outgoing)
+    const speed=Math.hypot(v.x,v.y)
+    if(speed>=MIN_BUMP){
+      const hit=collision(position,v,{w:window.innerWidth,h:window.innerHeight,size})
+      if(hit)animateRebound(hit.at,hit.outgoing)
+      else animateFling(position,v,{w:window.innerWidth,h:window.innerHeight,size})
+    }
+  }
+  function wallOf(prevV:Vec,at:Vec,
+    b:{w:number;h:number;size:number},out:Vec):Vec{
+    const maxX=b.w-b.size-6,maxY=b.h-b.size-6
+    const fx=out.x!==prevV.x,fy=out.y!==prevV.y
+    const wx=fx?(prevV.x<0?6:maxX):at.x
+    const wy=fy?(prevV.y<0?6:maxY):at.y
+    return {x:wx,y:wy}
+  }
+  // 松手时不在边上：先按弹性滑行撞到边框，再转衰减回弹（四个方向都触发）
+  function animateFling(from:Vec,vel:Vec,b:{w:number;h:number;size:number}){
+    cancelAnimationFrame(reboundRef.current)
+    setMoving(true)
+    let last=performance.now(),p={...from},v={...vel}
+    const step=(now:number)=>{
+      const dt=Math.min(.05,(now-last)/1000);last=now
+      const prev={...v}
+      const seg=glide(p,v,dt,b)
+      if(seg.hit){
+        const wall=wallOf(prev,seg.at,b,seg.v)
+        animateRebound(wall,seg.v)
+        return
+      }
+      p=seg.at;v=seg.v
+      place(inside(seg.at,b))
+      if(Math.hypot(v.x,v.y)>=55&&now-last<3000)reboundRef.current=requestAnimationFrame(step)
+      else setMoving(false)
+    }
+    reboundRef.current=requestAnimationFrame(step)
   }
   function animateRebound(at:Vec,v:Vec){
     cancelAnimationFrame(reboundRef.current)
@@ -182,6 +216,7 @@ const reboundRef=useRef<number>(0)
         <p aria-live="polite">{happy?'啾！下次起飞，我来给你领航！':fact<0?hint:facts[fact]}</p>
         <div className="bird-options">
           <button onClick={()=>action(tour)}>带我逛逛</button>
+          <button onClick={()=>action(chat)}>自由对话</button>
           <button onClick={()=>action(mentor)}>问导师</button>
           <button onClick={()=>{pet(0);setFact((fact+1)%facts.length)}}>讲个冷知识</button>
           <button onClick={()=>pet(n=>n+1)}>摸摸头 ♡</button>
