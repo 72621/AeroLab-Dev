@@ -1,5 +1,5 @@
 import { makeCadet } from './cadet'
-import gull from '../ui/gull.svg'
+import { Gull } from '../ui/gull/Gull'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { useMemo, useRef, useState, useEffect } from 'react'
 import { Vector3, MathUtils } from 'three'
@@ -257,7 +257,7 @@ export function LearningIsland({ names, done, open, questions }: Props) {
         )}
       </div>
       <div className="guide-strip">
-        <img src={gull} alt="小鸥" />
+        <Gull pose={done[stop]?'cheer':'point'}/>
         <div aria-live="polite">
           <strong>
             小鸥教员 · {names[stop]} {done[stop] ? '★ 已获章' : ''}

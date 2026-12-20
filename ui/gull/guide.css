@@ -1,0 +1,76 @@
+.pixel-gull {display:block;flex:none;width:54px;height:auto}
+.gull-eye {transform-origin:19px 16px;animation:gull-blink 4s steps(1,end) infinite}
+.gull-beak {animation:gull-speak .32s steps(1,end) infinite}
+.gull-wave {transform-origin:29px 30px;animation:gull-wave 1.3s steps(3,end) infinite}
+@keyframes gull-blink {0%,96%{transform:scaleY(1)}97%{transform:scaleY(.33)}}
+@keyframes gull-speak {50%{opacity:0}}
+@keyframes gull-wave {0%,100%{transform:translateY(0)}45%{transform:translateY(-4px)}}
+@keyframes gull-entry {0%{transform:translateY(15%)}75%{transform:translateY(-4%)}100%{transform:translateY(0)}}
+@keyframes gull-plane {0%{transform:translateX(-125px)}100%{transform:translateX(98px)}}
+body:has(.gull-tour[open]) {overflow:hidden}
+dialog.gull-tour {position:fixed;inset:0;max-width:none;max-height:none;width:100%;height:100%;margin:0;border:none;border-radius:0;background:transparent;box-shadow:none;overflow:hidden}
+.gull-tour::backdrop {background:transparent;backdrop-filter:none}
+.tour-shade {position:absolute;inset:0;background:#102a43a3}
+.tour-focus {position:absolute;border-radius:8px;outline:3px solid #ffce56;box-shadow:0 0 0 5px #15354c,0 0 0 200vmax #102a43af;z-index:1}
+.tour-focus::after {content:'';position:absolute;top:-11px;left:calc(50% - 7px);border:7px solid transparent;border-bottom:0;border-top:7px solid #ffce56}
+.tour-space {z-index:2;height:100%;display:flex;position:relative;overflow:auto;box-sizing:border-box;padding:16px;pointer-events:none}
+.tour-pass {background:var(--paper);border:3px solid var(--ink);border-radius:15px;box-shadow:0 5px var(--ink),0 18px 62px #102a4344;max-height:100%;overflow:auto;flex:none;width:min(100%,494px);margin:auto;pointer-events:auto}
+.tour-art {position:relative;isolation:isolate;aspect-ratio:3.12;border-bottom:2px solid var(--ink);background:#82d9f1}
+.tour-art .pixel-gull {position:absolute;bottom:4%;left:19%;width:30%;animation:gull-entry .32s steps(5,end)}
+.guide-sky {position:absolute;inset:0;width:100%;height:100%}
+.guide-jet {animation:gull-plane 15s -12s linear infinite}
+.tour-voice {position:absolute;right:12px;top:12px;background:#fffbeded;border:2px solid var(--ink);padding:6px 10px;font-size:13px;gap:5px;border-radius:8px}
+.tour-voice[aria-pressed=true] {background:#ffdc70}
+.tour-copy {padding:19px 26px 0}
+.tour-kicker {display:flex;align-items:center;justify-content:space-between;color:#136682;font-size:14px}
+.tour-kicker span {font-weight:bold;font-size:13px}
+.tour-copy h2 {font-size:26px;line-height:1.35;margin:6px 0}
+.tour-copy p {line-height:1.65;font-size:16px;min-height:3.3em}
+.tour-actions {display:flex;align-items:center;padding:16px 0 21px;gap:17px;margin:16px 26px 0;border-top:1px dashed #aec3ca}
+.tour-actions button {font-size:14px;min-height:38px}
+.tour-actions .primary {min-height:42px;padding:7px 16px}
+.tour-skip {margin-right:auto;color:#536f82}
+.tour-enter {color:var(--sea)}
+.gull-replay {font-size:14px;color:var(--sea);padding:7px 2px;text-decoration:underline;text-underline-offset:4px}
+.gull-chat {display:flex;gap:8px;align-items:center}
+.gull-chat .pixel-gull {width:44px}
+.mentor>.pixel-gull {width:68px}
+.learning .mentor>.pixel-gull {width:54px}
+.mf-caption .pixel-gull {width:56px}
+.guide-strip .pixel-gull {width:52px}
+@media(max-width:710px){
+ .guide-strip .pixel-gull {display:none}
+ .mentor>.pixel-gull {width:48px}
+ .mf-caption .pixel-gull {width:38px}
+ .tour-copy {padding:14px 16px 0}
+ .tour-copy h2 {font-size:22px}
+ .tour-copy p {font-size:15px}
+ .tour-actions {margin:14px 14px 0;padding:12px 0 16px;gap:10px}
+ .tour-actions .primary {padding:6px 10px}
+ .tour-actions button {font-size:13px}
+ .tour-voice {top:7px;right:7px;padding:4px 7px;font-size:12px}
+}
+@media(max-width:370px){
+ .tour-space {padding-inline:6px}
+ .tour-actions {gap:7px;margin-inline:9px}
+ .tour-actions button {font-size:12px}
+ .tour-actions .primary {padding-inline:6px}
+}
+@media(max-height:495px){
+ .tour-art {aspect-ratio:auto;height:68px}
+ .tour-art .pixel-gull {width:66px;left:22%}
+ .tour-copy {padding-top:9px}
+
+ .tour-copy h2 {font-size:20px;margin:2px 0}
+ .tour-copy p {min-height:0;font-size:14px}
+ .tour-actions {padding:6px 0 12px;margin-top:8px}
+}
+@media(prefers-reduced-motion:reduce){
+ .gull-wave,.gull-eye,.gull-beak,.guide-jet,.tour-art .pixel-gull {animation:none}
+}
+
+@media(max-width:560px){
+ body:has(.gull-tour[open]) .top nav {display:grid;grid-template-columns:repeat(4,1fr);gap:2px}
+}
+
+@media(max-height:350px){.tour-art {height:42px}.tour-copy p {font-size:13px}.tour-copy h2 {font-size:17px}.tour-art .pixel-gull {width:43px}.tour-voice {top:2px;padding-block:2px}}
