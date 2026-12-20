@@ -29,22 +29,32 @@ const home:Record<Mode,View>={
 type RigProps = {
   mode:Mode
   rig:MutableRefObject<View>
+  arriving?:boolean
   closeUp?:boolean
   labels:MutableRefObject<(HTMLElement|null)[]>
   planes:Pose[]
   live?:boolean
 }
-function Rig({mode,rig,closeUp,labels,planes,live}:RigProps){
+function Rig({mode,rig,arriving,closeUp,labels,planes,live}:RigProps){
   const target=useMemo(()=>new T.Vector3(),[])
   const pt=useMemo(()=>new T.Vector3(),[])
   const light=useRef<T.DirectionalLight>(null)
   const focus=useMemo(()=>new T.Object3D(),[])
+  const approachStart=useRef<number|null>(null)
   const previousView=useRef<number[]>([])
   const radius=mode==='base'?70:mode==='workshop'?16:mode==='academy'?22:39
   useFrame(({size,camera})=>{
     const {width:w,height:h}=size
     const view=mode==='flight'?flightView(planes,rig.current):rig.current
-    const {yaw,pitch,zoom}=view
+    let {yaw,pitch,zoom}=view
+    if(arriving&&mode==='base'){
+      const now=performance.now()
+      approachStart.current??=now
+      const height=1-T.MathUtils.smoothstep(now-approachStart.current,200,2950)
+      pitch+=height*.49
+      yaw-=height*.22
+      zoom*=1-height*.32
+    }
     target.set(0,2,0)
     let scale=Math.min(w/76,h/45)*zoom
     if(mode==='base'){
@@ -88,7 +98,7 @@ function Rig({mode,rig,closeUp,labels,planes,live}:RigProps){
     camera.lookAt(target)
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
-    if(mode==='base'){
+    if(mode==='base'&&!arriving){
       // 只在镜头或视口变化时重排。先读取所有尺寸，避免每帧强制布局。
       const next=[w,h,yaw,pitch,zoom,window.innerWidth]
       if(next.every((v,i)=>v===previousView.current[i]))return
@@ -152,7 +162,7 @@ function TunnelLegend({alpha}:{alpha:number}){
   </div>
 }
 
-export function World(props:SceneProps & {tower?:TowerView;onLesson?:(id:ExhibitId)=>void;live?:{current:Pose|null}}) {
+export function World(props:SceneProps & {arriving?:boolean;tower?:TowerView;onLesson?:(id:ExhibitId)=>void;live?:{current:Pose|null}}) {
   const {mode,resetView,onNavigate,design,primary,comparison,time,live}=props
   const el=useRef<HTMLDivElement>(null)
   const rig=useRef<View>({...home[mode]})
@@ -181,10 +191,10 @@ export function World(props:SceneProps & {tower?:TowerView;onLesson?:(id:Exhibit
   },[mode,resetView,props.tower?.closeUp])
   useLayoutEffect(()=>{
     const container=el.current!
-    const wheel=(e:WheelEvent)=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.001))}
+    const wheel=(e:WheelEvent)=>{e.preventDefault();if(!props.arriving)zoom(Math.exp(-e.deltaY*.001))}
     container.addEventListener('wheel',wheel,{passive:false})
     return ()=>container.removeEventListener('wheel',wheel)
-  },[])
+  },[props.arriving])
   function move(e:PointerEvent<HTMLDivElement>){
     const prev=fingers.current.get(e.pointerId)
     if(!prev)return
@@ -219,7 +229,7 @@ export function World(props:SceneProps & {tower?:TowerView;onLesson?:(id:Exhibit
         gl={{antialias:(mode==='academy'||mode==='tower')&&!live?.current,alpha:true,powerPreference:'high-performance'}}>
         {mode==='academy'
           ?<Academy {...props} onHit={setHit} onLesson={props.onLesson}/>
-          :<Rig key={mode} mode={mode} planes={planes} rig={rig} closeUp={props.tower?.closeUp} labels={labels} live={!!live?.current}/>}
+          :<Rig arriving={props.arriving} key={mode} mode={mode} planes={planes} rig={rig} closeUp={props.tower?.closeUp} labels={labels} live={!!live?.current}/>}
         {mode==='base'&&<Island {...props}/>}
         {mode==='workshop'&&<Workshop {...props}/>}
         {mode==='tunnel'&&<WindTunnel {...props}/>}

@@ -8,6 +8,7 @@ import type { Answer } from '../coach/mentor'
 import type { Design, Flight, Mode, Sample } from '../shared/types'
 import { Chart } from './Chart'
 import ManualFlight from './ManualFlight'
+import { Arrival } from './gull/Arrival'
 import { Gull } from './gull/Gull'
 import { Guide } from './gull/Guide'
 import { firstVisit, rememberVisit, type Destination } from './gull/tour'
@@ -103,6 +104,11 @@ function App(){
     return id && (id==='recovery'||Object.prototype.hasOwnProperty.call(pages,id)) ? id as Mode : 'base'
   })
   const [manual,setManual]=useState(()=>new URLSearchParams(location.search).get('module')==='manual')
+  const [arrival,setArrival]=useState(()=>mode==='base'&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const finishArrival=React.useCallback(()=>setArrival(false),[])
+  useEffect(()=>{
+    if(mode!=='base'){setArrival(false);setTour(false)}
+  },[mode])
   const [tour,setTour]=useState(()=>mode==='base' && firstVisit())
   const [openLesson,setOpenLesson]=useState(false)
   function finishGuide(page?:Destination, film=false){
@@ -268,9 +274,10 @@ function App(){
         }}/>:mode==='tower'?<TowerModule key={home} {...{mode,mission,design,windSpeed:wind,primary,time,resetView:home,onNavigate:navigate}}
           onAsk={()=>setDialog('mentor')}/>:<>
       <div className="layout">
-        <section className="viewer" aria-label="三维航空实验区">
+        <section className={arrival?'viewer arriving':'viewer'} aria-label="三维航空实验区">
+          {arrival&&mode==='base'&&<Arrival finish={finishArrival}/>}
           {manual?<ManualFlight mission={mission} design={design} wind={wind} key={task}/>:
-            <World {...{mode,mission,design,windSpeed:wind,primary,comparison,time,resetView:home,onNavigate:navigate}}/>}
+            <World arriving={arrival} {...{mode,mission,design,windSpeed:wind,primary,comparison,time,resetView:home,onNavigate:navigate}}/>}
           <div className="hud"><i/>{manual?'手动试飞':mode==='base'?'晴空岛':modeName}<em/>{
             manual?'W/↑ 拉杆 · S/↓ 推杆 · R 重置':inFlight?(currentB?'地速 橙机 '+current.speed.toFixed(1)+' · 蓝机 '+currentB.speed.toFixed(1)+' m/s':'地速 '+current.speed.toFixed(1)+' m/s'):mode==='tunnel'?'风速 '+wind+' m/s':
             mode==='workshop'?'机翼 '+design.area+' m²':mission.headwind?'逆风 '+mission.headwind+' m/s':'无风'
@@ -366,7 +373,7 @@ function App(){
       {inFlight&&!manual&&<Chart a={primary} b={comparison} time={time}/>}
       <footer><span>AEROLAB　/　云端造物局</span>{location.protocol!=='file:'&&<button className="share-module" onClick={shareModule}>{copied?'✓ 链接已复制':'复制当前模块链接'}</button>}<span>教学仿真 · 示例机型与模拟数据</span></footer>
     </main>
-    {tour&&<Guide close={finishGuide}/>}
+    {tour&&!arrival&&mode==='base'&&<Guide close={finishGuide}/>}
     <dialog ref={modal} onCancel={()=>setDialog(null)} onClick={e=>{if(e.target===modal.current)setDialog(null)}}>
       <div className="dialog-body">
         <div className="heading"><h2 className="gull-chat">{dialog==='archive'?'飞行档案':<><Gull pose={busy?'think':answer?.proposal?'plan':answer?'teach':'wave'}/>小鸥 · 工程导师</>}</h2><button aria-label="关闭" className="close" onClick={()=>setDialog(null)}>×</button></div>
