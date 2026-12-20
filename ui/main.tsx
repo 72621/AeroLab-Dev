@@ -19,6 +19,7 @@ import './island.css'
 import { LearningWorkshop } from './LearningWorkshop'
 import { readProgress } from './lessons'
 import { TowerModule } from './TowerModule'
+import GullChat from './GullChat'
 
 const pages = { base:'晴空岛地图', workshop:'设计工坊', tunnel:'虚拟风洞', flight:'自动试飞', tower:'塔台', academy:'学习工坊', rocket:'火箭工坊' }
 const symbols={
@@ -169,6 +170,7 @@ function App(){
   const [stored,setStored]=useState(canStore)
   const [enabled,setEnabled]=useState(false)
   const [dialog,setDialog]=useState<'archive'|'mentor'|null>(null)
+  const [gullChat,setGullChat]=useState(false)
   const [turns,setTurns]=useState<(Answer & {question:string})[]>([])
   const answer=turns.at(-1)
   const transcript=useRef<HTMLDivElement>(null)
@@ -388,6 +390,8 @@ function App(){
       {inFlight&&<Chart a={primary} b={comparison} time={time}/>}
       {mode!=='base'&&<footer><span>AEROLAB　/　云端造物局</span>{location.protocol!=='file:'&&<button className="share-module" onClick={shareModule}>{copied?'✓ 链接已复制':'复制当前模块链接'}</button>}<span>教学仿真 · 示例机型与模拟数据</span></footer>}
     </main>
+    {!gullChat&&<button className="gull-chat-fab" aria-label="小鸥 · 自由对话" onClick={()=>setGullChat(true)}>💬</button>}
+    {gullChat&&<GullChat modeName={modeName} hint={coachText} onClose={()=>setGullChat(false)} onMentor={()=>{setGullChat(false);setDialog('mentor')}}/>}
     {tour&&<Guide close={finishGuide}/>}
     <dialog ref={modal} onCancel={()=>setDialog(null)} onClick={e=>{if(e.target===modal.current)setDialog(null)}}>
       <div className="dialog-body">
