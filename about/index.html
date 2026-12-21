@@ -51,7 +51,7 @@
         <p>在 3D 像素海岛上造一架飞机，走进风洞观察气流，再把它送上跑道。用一次试飞，验证你的猜想。</p>
         <div class="actions">
           <a class="btn" href="../flight/"><svg aria-hidden="true"><use href="icons.svg#flight"/></svg>进入晴空岛</a>
-          <a class="btn secondary" id="watch" href="AeroLab.mp4" aria-haspopup="dialog"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 2h4v2h4v2h3v2h3v4h-3v2h-3v2H7v2H3z"/></svg>观看短片 <small>48 秒</small></a>
+          <a class="btn secondary" id="watch" href="AeroLab.mp4?v=gull" aria-haspopup="dialog"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 2h4v2h4v2h3v2h3v4h-3v2h-3v2H7v2H3z"/></svg>小鸥讲解 <small>48 秒</small></a>
         </div>
       </div>
       <div class="panorama" aria-hidden="true">
@@ -125,14 +125,14 @@
 </main>
 <dialog id="film" aria-labelledby="film-title">
   <div class="movie-title">
-    <h2 id="film-title">云端造物局 · 48 秒看晴空岛</h2>
+    <h2 id="film-title">云端造物局 · 小鸥带你逛晴空岛</h2>
     <button id="close" type="button" aria-label="关闭短片">×</button>
   </div>
-  <video controls playsinline preload="none" poster="poster.jpg" src="AeroLab.mp4" aria-label="云端造物局项目短片，配乐与中文字幕">
-    <a href="AeroLab.mp4">打开短片</a>
+  <video controls playsinline preload="none" poster="poster.jpg?v=gull" src="AeroLab.mp4?v=gull" aria-label="云端造物局项目短片，小鸥中文配音、原创配乐与中文字幕">
+    <a href="AeroLab.mp4?v=gull">打开小鸥讲解版</a>
   </video>
   <div class="movie-links">
-    <a href="AeroLab.mp4" download="AeroLab.mp4">下载 MP4</a>
+    <a href="AeroLab.mp4?v=gull" download="AeroLab-Gull.mp4">下载配音版 MP4</a>
     <a href="../flight/" class="jump">进入晴空岛 <svg aria-hidden="true"><use href="#arr"/></svg></a>
   </div>
 </dialog>
