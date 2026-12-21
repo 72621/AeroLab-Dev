@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#fffdf4">
+  <title>云端造物局 AeroLab｜在晴空岛，亲手验证飞行原理</title>
+  <meta name="description" content="云端造物局是一款 3D 像素航空航天科普游戏。在晴空岛组装飞机、观察失速、用双机试飞验证猜想，还能用手势驾驶，挑战火箭发射与海上回收。">
+  <meta property="og:title" content="云端造物局 AeroLab｜在晴空岛，亲手验证飞行原理">
+  <meta property="og:description" content="同一架飞机，为什么把机翼迎角从 21° 降到 12°，反而能飞起来？来做一次双机对照实验。">
+  <meta property="og:image" content="https://72621.github.io/AeroLab-Dev/cover.png">
+  <meta property="og:url" content="https://72621.github.io/AeroLab-Dev/about/">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="gull.svg">
+  <link rel="stylesheet" href="site.css">
+  <script defer src="trials.js"></script>
+  <script defer src="site.js"></script>
+</head>
+<body>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+  <symbol id="brand" viewBox="0 0 48 40">
+    <path fill="#ff853c" d="M20 0h15v4h6v5h4v13h-6v6H18V8h2z"/>
+    <path fill="#184768" d="M0 13h7v3h6v3h10v-3h6v-3h6v-3h12v6h-4v3h-6v4h-8v5h-4v5h-4v6h-7V28H8v-4H4v-6H0z"/>
+    <path fill="#fcf5d6" d="M13 19h12v3H13zm21-6h5v3h-5z"/>
+    <path fill="#51aecb" d="M3 29h8v3H3zm-3 6h10v3H0z"/>
+  </symbol>
+  <symbol id="arr" viewBox="0 0 24 24"><path d="M2 10h13V7h-3V4h4v3h3v3h3v4h-3v3h-3v3h-4v-3h3v-3H2z"/></symbol>
+  <symbol id="external" viewBox="0 0 20 20"><path d="M4 3h13v13h-3V8L5 17l-2-2 9-9H4z"/></symbol>
+</svg>
+<header>
+  <div class="wrap toolbar">
+    <a href="#intro" class="brand" aria-label="AeroLab 云端造物局"><svg aria-hidden="true"><use href="#brand"/></svg>AeroLab</a>
+    <nav aria-label="页面导航">
+      <a href="#intro" aria-current="location">项目介绍</a>
+      <a href="#lab">双机实验</a>
+      <a href="#explore">探索晴空岛</a>
+    </nav>
+    <a class="source" href="https://github.com/72621/AeroLab-Dev" rel="noopener" target="_blank">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .8A11.5 11.5 0 0 0 8.4 23.22c.58.11.79-.24.79-.55v-2.14c-3.21.7-3.89-1.36-3.89-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.72.08-.7.08-.7 1.16.08 1.77 1.18 1.77 1.18 1.03 1.76 2.68 1.25 3.34.95.1-.74.4-1.25.73-1.54-2.56-.29-5.25-1.28-5.25-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05a4.44 4.44 0 0 1 1.19 3.09c0 4.42-2.7 5.39-5.27 5.68.42.36.78 1.06.78 2.14v3.16c0 .31.21.67.79.55A11.5 11.5 0 0 0 12 .8Z"/></svg>
+      GitHub <svg aria-hidden="true"><use href="#external"/></svg>
+    </a>
+  </div>
+</header>
+<main>
+  <section class="hero" id="intro" aria-labelledby="name">
+    <canvas id="weather" aria-hidden="true"></canvas>
+    <div class="wrap beach">
+      <div class="intro">
+        <div class="kicker"><i></i>航空航天互动科普游戏</div>
+        <h1 id="name">云端造物局</h1>
+        <p>在 3D 像素海岛上造一架飞机，走进风洞观察气流，再把它送上跑道。用一次试飞，验证你的猜想。</p>
+        <div class="actions">
+          <a class="btn" href="../flight/"><svg aria-hidden="true"><use href="icons.svg#flight"/></svg>进入晴空岛</a>
+          <a class="btn secondary" id="watch" href="AeroLab.mp4" aria-haspopup="dialog"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 2h4v2h4v2h3v2h3v4h-3v2h-3v2H7v2H3z"/></svg>观看短片 <small>48 秒</small></a>
+        </div>
+      </div>
+      <div class="panorama" aria-hidden="true">
+        <svg class="trail" viewBox="0 0 430 180" fill="none"><path d="M2 176C99 171 212 89 178 47C144 4 71 107 219 102Q315 103 427 8" stroke="#fffef1" stroke-width="4" stroke-dasharray="10 10"/></svg>
+        <img class="island" src="island.png" width="612" height="254" alt="">
+        <img class="plane" src="plane.png" width="288" height="162" alt="">
+      </div>
+    </div>
+  </section>
+
+  <section class="lab" id="lab" aria-labelledby="question">
+    <div class="wrap">
+      <div class="section-label"><svg aria-hidden="true"><use href="icons.svg#flight"/></svg>双机对照实验</div>
+      <h2 id="question">机翼迎角越大，越容易起飞吗？</h2>
+      <p class="lead">同一条 200 米跑道，同样的机翼、质量和功率。橙机的迎角固定在 21°，试着只改变蓝机的迎角。</p>
+      <div class="bench">
+        <div class="sim">
+          <div class="strip"><span><b></b>橙机 · 21°</span><span><b></b>蓝机 · <output id="blue">12°</output></span>
+            <button type="button" id="replay"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 9a6.2 6.2 0 1 1 1 5M4 4v6h6" fill="none" stroke="currentColor" stroke-width="2.4"/></svg><span>回放试飞</span></button>
+          </div>
+          <div class="scene">
+            <div class="cloud"></div>
+            <div class="hills"></div>
+            <div class="tarmac"></div>
+            <div class="track">
+              <svg id="trace" viewBox="0 0 200 24" preserveAspectRatio="none" aria-hidden="true"><path id="path" stroke="#1261a1" vector-effect="non-scaling-stroke" fill="none" stroke-width="3" stroke-dasharray="6 5"/></svg>
+              <div class="post"><span>3 m</span></div>
+              <img class="mini" id="orangePlane" src="orange.png" width="90" height="38" alt="橙机">
+              <img class="mini" id="bluePlane" src="blue.png" width="90" height="38" alt="蓝机">
+            </div>
+            <div class="axis"><span>0 m</span><span>100 m</span><span>200 m</span></div>
+          </div>
+        </div>
+        <div class="controls">
+          <label for="alpha">蓝机迎角 <output for="alpha" id="deg">12°</output></label>
+          <input type="range" min="0" max="24" value="12" step="1" id="alpha" aria-describedby="hint">
+          <div class="ticks"><span>0°</span><span>6°</span><span>12°</span><span>18°</span><span>24°</span></div>
+          <div aria-live="polite" aria-atomic="true">
+            <dl>
+              <div><dt>蓝机离地距离</dt><dd id="lift">65.1 m</dd></div>
+              <div><dt>跑道末端高度</dt><dd id="height">16.7 m</dd></div>
+            </dl>
+            <p id="result">蓝机越过了 3 米标杆，橙机没有离地。</p>
+          </div>
+        </div>
+      </div>
+      <div class="explain">
+        <img src="gull.svg" width="52" height="52" alt="小鸥">
+        <div><h3>为什么会这样？</h3>
+        <p id="hint">迎角是机翼翼弦与迎面气流的夹角。超过临界迎角后，机翼上表面的气流大范围分离，升力反而减小，这就是失速。这架模拟飞机的临界迎角是 14°。</p></div>
+        <a class="jump" href="../flight/?module=tunnel">去风洞验证 <svg aria-hidden="true"><use href="#arr"/></svg></a>
+      </div>
+    </div>
+  </section>
+
+  <section id="explore" class="explore" aria-labelledby="where">
+    <div class="wrap">
+      <div class="section-label"><svg aria-hidden="true"><use href="icons.svg#base"/></svg>探索晴空岛</div>
+      <h2 id="where">下一站，去哪儿？</h2>
+      <p class="lead">跟着向导小鸥逛一圈，或直接挑一项任务开始。试飞遇到困难时，点「问导师」，一起看数据、找原因、改方案。</p>
+      <div class="places">
+        <a href="../flight/?module=academy"><svg aria-hidden="true"><use href="icons.svg#academy"/></svg><h3>学习工坊</h3><p>乘船登上学习岛，走进六栋小屋。先预测，再动手验证，集齐学习护照上的印章。</p></a>
+        <a href="../flight/?module=workshop"><svg aria-hidden="true"><use href="icons.svg#workshop"/></svg><h3>设计工坊</h3><p>从机身和机翼开始组装。加大机翼也会增加重量，怎样才能缩短起飞距离？</p></a>
+        <a href="../flight/?module=tower"><svg aria-hidden="true"><use href="icons.svg#tower"/></svg><h3>塔台指挥</h3><p>听飞行员呼叫，判断跑道是否空闲，选择滑行、等待或起飞指令。</p></a>
+        <a href="../flight/?module=gesture"><svg aria-hidden="true"><use href="icons.svg#gesture"/></svg><h3>手势驾驶</h3><p>开启摄像头，移动手掌控制俯仰与滚转，握拳暂停。也可以用键盘或屏幕按钮驾驶。</p></a>
+        <a href="../flight/?module=rocket"><svg aria-hidden="true"><use href="icons.svg#rocket"/></svg><h3>火箭工坊</h3><p>拆开火箭看看各个部件的作用，再组装点火，观察两级火箭怎样把卫星送入轨道。</p></a>
+        <a href="../flight/?module=recovery"><svg aria-hidden="true"><use href="icons.svg#recovery"/></svg><h3>海上回收</h3><p>从离平台 86 米的高度接手下降。调整反推时机，试着让火箭在燃料用完前平稳着陆。</p></a>
+      </div>
+    </div>
+  </section>
+</main>
+<dialog id="film" aria-labelledby="film-title">
+  <div class="movie-title">
+    <h2 id="film-title">云端造物局 · 48 秒看晴空岛</h2>
+    <button id="close" type="button" aria-label="关闭短片">×</button>
+  </div>
+  <video controls playsinline preload="none" poster="poster.jpg" src="AeroLab.mp4" aria-label="云端造物局项目短片，配乐与中文字幕">
+    <a href="AeroLab.mp4">打开短片</a>
+  </video>
+  <div class="movie-links">
+    <a href="AeroLab.mp4" download="AeroLab.mp4">下载 MP4</a>
+    <a href="../flight/" class="jump">进入晴空岛 <svg aria-hidden="true"><use href="#arr"/></svg></a>
+  </div>
+</dialog>
+<footer><div class="wrap"><strong>云端造物局 · AeroLab</strong><p>虚构机型的教学仿真，数据仅用于科普实验。</p><a class="jump" href="#intro">回到顶部 <svg aria-hidden="true"><use href="#arr"/></svg></a></div></footer>
+</body>
+</html>
